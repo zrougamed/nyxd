@@ -77,7 +77,7 @@ jobs:
       # The distro ships to Windows users as-is: fail on known vulnerabilities in
       # what it contains (nyxd's Go modules; crun is pinned in build-wsl-rootfs.sh).
       - name: Grype scan (WSL distro)
-        uses: anchore/scan-action@27805bf3b4e84b4a5c980df22ed233c00390a439 # v7.4.2
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
         with:
           path: wsl-rootfs
           fail-build: true
@@ -105,7 +105,7 @@ jobs:
           exit-code: "0"
 
       - name: Grype scan
-        uses: anchore/scan-action@27805bf3b4e84b4a5c980df22ed233c00390a439 # v7.4.2
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
         continue-on-error: true
         with:
           path: .
