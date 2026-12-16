@@ -6,7 +6,7 @@ require (
 	github.com/creack/pty v1.1.24
 	github.com/miekg/dns v1.1.74
 	golang.org/x/sys v0.51.0
-	golang.org/x/term v0.48.0
+	golang.org/x/term v0.49.0
 	gopkg.in/yaml.v3 v3.0.1
 )
 
