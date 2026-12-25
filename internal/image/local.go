@@ -52,8 +52,8 @@ func (s *Store) PutBlob(data []byte) (string, error) {
 // as a blob and the manifest + config are written as the ref's metadata,
 // the same layout a pull produces.
 func (s *Store) SaveImage(ref string, m *oci.Manifest, cfg *oci.ImageConfig) error {
-	if _, err := ParseRef(ref); err != nil {
-		return fmt.Errorf("invalid image reference %q: %w", ref, err)
+	if err := validateRef(ref); err != nil {
+		return err
 	}
 	for _, l := range m.Layers {
 		if !s.HasBlob(l.Digest) {
@@ -63,13 +63,22 @@ func (s *Store) SaveImage(ref string, m *oci.Manifest, cfg *oci.ImageConfig) err
 	return s.writeImageMeta(ref, m, cfg)
 }
 
-// Tag makes dst refer to the same manifest and config as src.
+// Tag makes dst refer to the same manifest and config as src. A verified
+// signature stays known, but only counts for the repository it was checked
+// in (see CheckRunPolicy).
 func (s *Store) Tag(src, dst string) error {
 	m, cfg, err := s.LoadImageMeta(src)
 	if err != nil {
 		return err
 	}
-	return s.SaveImage(dst, m, cfg)
+	mark, verified := s.verifiedMark(src)
+	if err := s.SaveImage(dst, m, cfg); err != nil {
+		return err
+	}
+	if verified {
+		s.writeMark(dst, mark)
+	}
+	return nil
 }
 
 // ConfigDigest returns the digest of cfg's canonical JSON (the image ID).

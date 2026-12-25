@@ -84,7 +84,7 @@ type RegistryAuth struct {
 // Store manages OCI blobs and image metadata on disk.
 //
 //	<storeRoot>/blobs/sha256/<hex>          – raw compressed blobs
-//	<storeRoot>/images/<repo>/<tag>/        – manifest.json + config.json
+//	<storeRoot>/images/@<registry>/<repo>/<tag>/ – manifest.json + config.json
 type Store struct {
 	root     string
 	mu       sync.RWMutex
@@ -163,6 +163,9 @@ func (s *Store) Pull(ctx context.Context, ref string) (*oci.ImageConfig, error) 
 // on must be non-blocking or very fast; the caller serializes if needed.
 // auth may be nil for anonymous pulls.
 func (s *Store) PullWithProgress(ctx context.Context, ref string, auth *RegistryAuth, on func(PullEvent)) (*oci.ImageConfig, error) {
+	if err := validateRef(ref); err != nil {
+		return nil, err
+	}
 	ctx, cancel := context.WithTimeout(ctx, pullTimeout)
 	defer cancel()
 
@@ -237,6 +240,9 @@ func (s *Store) pullFrom(ctx context.Context, client *registryClient, ref, tag s
 		Size:   manifest.Config.Size,
 	})
 
+	if manifest.Config.Size > maxConfigSize {
+		return nil, fmt.Errorf("pull config: %d bytes is over the %d byte limit", manifest.Config.Size, maxConfigSize)
+	}
 	cfgBlob, err := s.fetchBlob(ctx, client, manifest.Config, func(cur int64) {
 		emit(PullEvent{Phase: "progress", Digest: manifest.Config.Digest, Current: cur})
 	})
@@ -261,15 +267,20 @@ func (s *Store) pullFrom(ctx context.Context, client *registryClient, ref, tag s
 	}
 	s.writeSourceDigest(ref, client.topDigest)
 	if r := s.policy.rule(ref); r != nil && r.signed {
-		s.markVerified(ref, client.topDigest)
+		s.markVerified(ref, manifest)
 	}
 
 	return &imgCfg, nil
 }
 
-// BlobPath returns the on-disk path of a blob by digest.
+// BlobPath returns the on-disk path of a blob by digest. The result is
+// always directly inside the blob directory; a digest that is not a plain
+// name gets the path of a blob that never exists.
 func (s *Store) BlobPath(digest string) string {
 	hex := strings.TrimPrefix(digest, "sha256:")
+	if hex == "" || hex == "." || hex == ".." || strings.ContainsAny(hex, "/\\\x00") {
+		hex = "invalid-digest"
+	}
 	return filepath.Join(s.root, "blobs", "sha256", hex)
 }
 
@@ -300,6 +311,9 @@ func (s *Store) LoadImageMeta(ref string) (*oci.Manifest, *oci.ImageConfig, erro
 }
 
 func (s *Store) loadImageMetaUnlocked(ref string) (*oci.Manifest, *oci.ImageConfig, error) {
+	if err := validateRef(ref); err != nil {
+		return nil, nil, err
+	}
 	dir := s.imageDir(ref)
 
 	mData, err := os.ReadFile(filepath.Join(dir, "manifest.json"))
@@ -346,15 +360,8 @@ func (s *Store) ResolvePulledImage(ref string) (*oci.Manifest, *oci.ImageConfig,
 }
 
 // refFile records, next to an image's manifest, the reference it was stored
-// under: directory names are sanitised and drop the registry, so they cannot
-// be turned back into the reference.
+// under, as it was written.
 const refFile = "ref"
-
-// imageDir is the metadata directory for ref.
-func (s *Store) imageDir(ref string) string {
-	_, repo, tag := parseRef(ref)
-	return filepath.Join(s.root, "images", sanitisePath(repo), sanitisePath(tag))
-}
 
 type storedImage struct{ ref, dir string }
 
@@ -716,10 +723,17 @@ func (s *Store) fetchBlobToDiskOnce(ctx context.Context, client *registryClient,
 			onProgress(base + n)
 		}
 	}
-	pr := newProgressReader(rc, wrapOn)
+	// One byte over the declared size is enough to know it is wrong.
+	pr := newProgressReader(io.LimitReader(rc, desc.Size-start+1), wrapOn)
 	tee := io.TeeReader(pr, h)
 	buf := make([]byte, layerBufSize)
-	if _, err := io.CopyBuffer(out, tee, buf); err != nil {
+	n, err := io.CopyBuffer(out, tee, buf)
+	if n > desc.Size-start {
+		_ = out.Close()
+		_ = os.Remove(partial)
+		return fmt.Errorf("blob %s: the registry sent more than the %d bytes its manifest declares", desc.Digest, desc.Size)
+	}
+	if err != nil {
 		_ = out.Close()
 		return fmt.Errorf("stream blob: %w: %w", errBlobStream, err)
 	}
@@ -750,6 +764,9 @@ func (s *Store) fetchBlobToDiskOnce(ctx context.Context, client *registryClient,
 }
 
 func (s *Store) writeImageMeta(ref string, m *oci.Manifest, cfg *oci.ImageConfig) error {
+	if err := validateRef(ref); err != nil {
+		return err
+	}
 	// Serialize meta updates for one store: concurrent SaveImage/Tag of the
 	// same ref (compose --build overlapping a pull, or two builds) must not
 	// interleave writes into the same image directory.
@@ -763,12 +780,22 @@ func (s *Store) writeImageMeta(ref string, m *oci.Manifest, cfg *oci.ImageConfig
 	if err := atomicWrite(filepath.Join(dir, refFile), []byte(ref+"\n")); err != nil {
 		return err
 	}
-	mData, _ := json.MarshalIndent(m, "", "  ")
+	// Whatever was verified under this reference is being replaced.
+	if err := os.Remove(filepath.Join(dir, verifiedFile)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	mData := manifestJSON(m)
 	if err := atomicWrite(filepath.Join(dir, "manifest.json"), mData); err != nil {
 		return err
 	}
 	cData, _ := json.MarshalIndent(cfg, "", "  ")
 	return atomicWrite(filepath.Join(dir, "config.json"), cData)
+}
+
+// manifestJSON is m as stored in manifest.json.
+func manifestJSON(m *oci.Manifest) []byte {
+	b, _ := json.MarshalIndent(m, "", "  ")
+	return b
 }
 
 // ─── Registry HTTP client ─────────────────────────────────────────────────────
@@ -848,12 +875,18 @@ func (c *registryClient) manifest(ctx context.Context, ref string) (*oci.Manifes
 		if err != nil {
 			return nil, err
 		}
+		if !validDigest(d) {
+			return nil, fmt.Errorf("manifest %s: index entry has invalid digest %q", ref, d)
+		}
 		return c.manifest(ctx, d)
 	}
 
 	var m oci.Manifest
 	if err := json.Unmarshal(body, &m); err != nil {
 		return nil, manifestJSONDecodeError(ref, ct, body, err)
+	}
+	if err := checkDescriptors(&m); err != nil {
+		return nil, fmt.Errorf("manifest %s: %w", ref, err)
 	}
 	return &m, nil
 }
@@ -989,13 +1022,25 @@ func parseRef(ref string) (registry, repo, tag string) {
 
 // normalizeDockerHubRegistry maps Docker Hub front hostnames to the registry API host.
 // Requests to https://docker.io/v2/... often return HTML; the OCI API lives at registry-1.docker.io.
+// Every spelling of a host (capitals, a trailing dot, the default port) gives
+// the same result, so policies, mirrors and credentials apply to all of them.
 func normalizeDockerHubRegistry(host string) string {
-	switch strings.ToLower(strings.TrimSpace(host)) {
-	case "docker.io", "www.docker.io", "registry.docker.io", "hub.docker.com", "registry.hub.docker.com":
-		return defaultRegistry
-	default:
-		return host
+	name, port := strings.ToLower(strings.TrimSpace(host)), ""
+	if i := strings.LastIndex(name, ":"); i >= 0 && !strings.HasSuffix(name, "]") {
+		name, port = name[:i], name[i+1:]
 	}
+	name = strings.TrimSuffix(name, ".")
+	if port == "443" && !isLoopbackRegistry(name) { // loopback registries default to http
+		port = ""
+	}
+	switch name {
+	case "docker.io", "index.docker.io", "www.docker.io", "registry.docker.io", "hub.docker.com", "registry.hub.docker.com":
+		name = defaultRegistry
+	}
+	if port != "" {
+		return name + ":" + port
+	}
+	return name
 }
 
 func sanitisePath(s string) string {
