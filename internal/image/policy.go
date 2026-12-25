@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"crypto/x509"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"encoding/pem"
 	"errors"
@@ -36,8 +37,8 @@ const (
 // cosignSignatureAnnotation holds a signature layer's base64 signature.
 const cosignSignatureAnnotation = "dev.cosignproject.cosign/signature"
 
-// verifiedFile marks, next to an image's metadata, the digest whose
-// signature was verified at pull time.
+// verifiedFile records, next to an image's metadata, what was verified at
+// pull time: see verifiedMark.
 const verifiedFile = "signature-verified"
 
 // Policy is the parsed policy file.
@@ -123,7 +124,7 @@ func normalizePattern(p string) string {
 	if !ok {
 		return p
 	}
-	return normalizeDockerHubRegistry(host) + "/" + rest
+	return normalizeDockerHubRegistry(host) + "/" + strings.ToLower(rest)
 }
 
 func loadPublicKey(file string) (*ecdsa.PublicKey, error) {
@@ -151,8 +152,8 @@ func (p *Policy) rule(ref string) *policyRule {
 	if p == nil {
 		return nil
 	}
-	reg, repo, _ := parseRef(ref)
-	name := reg + "/" + repo
+	// Repository names are lowercase; do not let capitals escape an entry.
+	name := strings.ToLower(repoName(ref))
 	for i := range p.rules {
 		if ok, _ := path.Match(p.rules[i].pattern, name); ok {
 			return &p.rules[i]
@@ -267,8 +268,38 @@ func fetchSmallBlob(ctx context.Context, c *registryClient, d oci.Descriptor) ([
 	return b, nil
 }
 
-func (s *Store) markVerified(ref, digest string) {
-	_ = os.WriteFile(filepath.Join(s.imageDir(ref), verifiedFile), []byte(digest+"\n"), 0o600)
+// verifiedMark is the content of verifiedFile: the stored manifest whose
+// signature was verified, and the repository it was verified in.
+type verifiedMark struct {
+	Manifest string `json:"manifest"` // sha256 of manifest.json
+	Name     string `json:"name"`     // registry/repository
+}
+
+func manifestSum(data []byte) string { return hex.EncodeToString(sha256Sum(data)) }
+
+// markVerified records that m, just pulled as ref, has a verified signature.
+func (s *Store) markVerified(ref string, m *oci.Manifest) {
+	s.writeMark(ref, verifiedMark{Manifest: manifestSum(manifestJSON(m)), Name: repoName(ref)})
+}
+
+func (s *Store) writeMark(ref string, mark verifiedMark) {
+	b, _ := json.Marshal(mark)
+	_ = os.WriteFile(filepath.Join(s.imageDir(ref), verifiedFile), append(b, '\n'), 0o600)
+}
+
+// verifiedMark returns ref's mark, if it is for the manifest ref has now.
+func (s *Store) verifiedMark(ref string) (verifiedMark, bool) {
+	var mark verifiedMark
+	dir := s.imageDir(ref)
+	b, err := os.ReadFile(filepath.Join(dir, verifiedFile))
+	if err != nil || json.Unmarshal(b, &mark) != nil {
+		return verifiedMark{}, false
+	}
+	m, err := os.ReadFile(filepath.Join(dir, "manifest.json"))
+	if err != nil || mark.Manifest != manifestSum(m) {
+		return verifiedMark{}, false
+	}
+	return mark, true
 }
 
 // CheckRunPolicy refuses to run ref when the policy requires a signature
@@ -288,9 +319,8 @@ func (s *Store) CheckRunPolicy(ref string) (warning string, err error) {
 	case r == nil || !r.signed:
 		return "", nil
 	}
-	b, err := os.ReadFile(filepath.Join(s.imageDir(ref), verifiedFile))
-	if err != nil || strings.TrimSpace(string(b)) == "" || strings.TrimSpace(string(b)) != s.SourceDigest(ref) {
-		return "", fmt.Errorf("%w: %s needs a verified signature, and this image was not verified when it came in (loaded, built, or pulled before the policy): pull it again", ErrPolicy, ref)
+	if mark, ok := s.verifiedMark(ref); !ok || mark.Name != repoName(ref) {
+		return "", fmt.Errorf("%w: %s needs a verified signature, and this image was not verified when it came in (loaded, built, tagged, or pulled before the policy): pull it again", ErrPolicy, ref)
 	}
 	return "", nil
 }

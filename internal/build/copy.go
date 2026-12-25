@@ -553,7 +553,7 @@ func copyFileData(src, dst string) error {
 
 // isArchive reports whether p is a gzip, bzip2 or plain tar archive.
 func isArchive(p string) bool {
-	f, err := os.Open(p)
+	f, err := rootfs.OpenRegular(p)
 	if err != nil {
 		return false
 	}

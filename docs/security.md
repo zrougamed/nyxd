@@ -68,11 +68,13 @@ registries:
 ```
 
 - Patterns match `registry/repository` (Docker Hub as `docker.io/...`); the most specific wins.
+  Capitals, a trailing dot and `:443` in the registry make no difference.
 - On pull, before anything is downloaded or stored, nyxd fetches the `sha256-<digest>.sig` artifact
   from the image's repository and needs a signature by one of the keys over a payload naming the
   exact digest the tag points to. A rejected image is not stored, and the pull says why.
-- `nyx run` and `compose up` refuse an image that needs a signature but was not verified when it came
-  in (`nyx load`, a tag, a local build, or a pull before the policy): pull it again.
+- `nyx run`, `compose up` and builds (`FROM`, `COPY --from`) refuse an image that needs a signature but
+  was not verified when it came in (`nyx load`, a tag, a local build, or a pull before the policy):
+  pull it again. The verification counts for the exact image that was pulled, in its own repository.
 - `default: warn` pulls and runs uncovered images with a warning; `default: reject` refuses them.
 
 ## Secrets

@@ -39,9 +39,8 @@ func NormalizeRegistryHost(s string) string {
 	h := strings.ToLower(strings.TrimSpace(s))
 	h = strings.TrimPrefix(strings.TrimPrefix(h, "https://"), "http://")
 	h, _, _ = strings.Cut(h, "/")
-	switch h {
-	case "", "docker.io", "index.docker.io", "registry-1.docker.io", "www.docker.io",
-		"registry.docker.io", "hub.docker.com", "registry.hub.docker.com":
+	h = normalizeDockerHubRegistry(h)
+	if h == "" || h == defaultRegistry {
 		return "docker.io"
 	}
 	return h

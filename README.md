@@ -139,7 +139,7 @@ make scan-grype
 /var/lib/nyxd/
 ├── images/
 │   ├── blobs/sha256/<hex>        # compressed layer blobs
-│   └── images/<repo>/<tag>/     # manifest.json + config.json
+│   └── images/@<registry>/<repo>/<tag>/  # manifest.json + config.json
 ├── overlay/
 │   ├── _layers/<sha256-hex>/       # extracted layers, shared by all containers (lowerdirs)
 │   └── <containerID>/

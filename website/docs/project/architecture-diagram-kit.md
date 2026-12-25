@@ -116,7 +116,7 @@ The model covers:
 | Path | Purpose | Producer |
 |---|---|---|
 | `images/blobs/sha256/*` | OCI blobs | Image puller |
-| `images/images/<repo>/<tag>/` | Manifest/config metadata | Image puller |
+| `images/images/@<registry>/<repo>/<tag>/` | Manifest/config metadata | Image puller |
 | `overlay/<id>/` | Layer extraction and merged rootfs | Overlay manager |
 | `bundles/<id>/config.json` | OCI runtime bundle spec | Bundle generator |
 | `bundles/<id>/nyxd-meta.json` | Runtime metadata for re-adoption | Supervisor |

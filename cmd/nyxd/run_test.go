@@ -202,3 +202,42 @@ func TestHelperHoldLock(t *testing.T) {
 	defer l.Close()
 	time.Sleep(time.Minute)
 }
+
+// Without XDG_RUNTIME_DIR the socket and secrets go under /tmp, where
+// another user may have created the directory first.
+func TestTmpRuntimeDirMustBePrivate(t *testing.T) {
+	t.Setenv("XDG_RUNTIME_DIR", "")
+	t.Setenv("TMPDIR", t.TempDir())
+	dir := rootlessRuntimeDir()
+	if err := ensurePrivateDir(dir); err != nil {
+		t.Fatalf("new: %v", err)
+	}
+	if err := ensurePrivateDir(dir); err != nil {
+		t.Fatalf("own, existing: %v", err)
+	}
+	if err := os.Chmod(dir, 0o777); err != nil {
+		t.Fatal(err)
+	}
+	cfg := cfgFor(t)
+	cfg.Socket = filepath.Join(dir, "nyxd.sock")
+	if err := run(context.Background(), cfg, quiet); err == nil || !strings.Contains(err.Error(), "not a private directory") {
+		t.Errorf("writable by others: %v", err)
+	}
+	if err := os.Remove(dir); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(t.TempDir(), dir); err != nil {
+		t.Fatal(err)
+	}
+	if err := ensurePrivateDir(dir); err == nil {
+		t.Error("symlink accepted")
+	}
+	if os.Geteuid() != 0 {
+		if err := ensurePrivateDir("/usr"); err == nil {
+			t.Error("another user's directory accepted")
+		}
+	}
+	if err := ensurePrivateDir(filepath.Join(dir, "missing", "x")); err == nil {
+		t.Error("missing parent accepted")
+	}
+}

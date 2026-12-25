@@ -72,8 +72,8 @@ func TestCommitLayerAndImage(t *testing.T) {
 	imagesDir := filepath.Join(base, "images", "images")
 	os.MkdirAll(imagesDir, 0o755) //nolint:errcheck
 	os.Chmod(imagesDir, 0o555)    //nolint:errcheck
-	bd.opts.Tags = []string{"x/y:1"}
-	if _, err := bd.commitImage(&stageState{}); err == nil || !strings.Contains(err.Error(), "tag x/y:1") {
+	bd.opts.Tags = []string{"reg.example/x/y:1"}
+	if _, err := bd.commitImage(&stageState{}); err == nil || !strings.Contains(err.Error(), "tag reg.example/x/y:1") {
 		t.Errorf("tag into a read-only store: %v", err)
 	}
 	os.Chmod(imagesDir, 0o755) //nolint:errcheck

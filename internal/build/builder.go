@@ -231,7 +231,7 @@ func (b *Builder) Build(ctx context.Context, opts Options) (*Result, error) {
 	if err != nil {
 		return nil, err
 	}
-	f, err := os.Open(dfPath)
+	f, err := rootfs.OpenRegular(dfPath)
 	if err != nil {
 		return nil, fmt.Errorf("read Dockerfile: %w", err)
 	}
@@ -389,6 +389,14 @@ func (bd *build) baseState(ctx context.Context, ref string) (*stageState, error)
 		if m, cfg, err = store.LoadImageMeta(ref); err != nil {
 			return nil, err
 		}
+	}
+	// The image may have come in without a pull (loaded, tagged, built).
+	warning, err := store.CheckRunPolicy(ref)
+	if err != nil {
+		return nil, err
+	}
+	if warning != "" {
+		fmt.Fprintf(bd.out, "[warning] image policy: %s\n", warning)
 	}
 	if len(cfg.Config.OnBuild) > 0 {
 		fmt.Fprintf(bd.out, "[warning] %s has ONBUILD triggers; they are not executed\n", ref)

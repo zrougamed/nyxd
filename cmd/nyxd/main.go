@@ -4,8 +4,10 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"os"
 	"os/exec"
@@ -168,6 +170,11 @@ func unshareCmd(args []string) int {
 }
 
 func run(ctx context.Context, cfg Config, logger *slog.Logger) error {
+	if cfg.Rootless.Rootless && cfg.Socket != "" && filepath.Dir(cfg.Socket) == tmpRuntimeDir() {
+		if err := ensurePrivateDir(tmpRuntimeDir()); err != nil {
+			return fmt.Errorf("runtime directory: %w", err)
+		}
+	}
 	dlock, err := daemonlock.Acquire(cfg.BaseDir)
 	if err != nil {
 		return err
@@ -421,7 +428,29 @@ func rootlessRuntimeDir() string {
 	if d := os.Getenv("XDG_RUNTIME_DIR"); d != "" {
 		return filepath.Join(d, "nyxd")
 	}
+	return tmpRuntimeDir()
+}
+
+func tmpRuntimeDir() string {
 	return filepath.Join(os.TempDir(), fmt.Sprintf("nyxd-%d", hostUID()))
+}
+
+// ensurePrivateDir creates dir, or checks that an existing one is a real
+// directory only this user can change. Anyone can create a name in /tmp
+// first, and would then control the socket and secrets placed under it.
+func ensurePrivateDir(dir string) error {
+	if err := os.Mkdir(dir, 0o700); err != nil && !errors.Is(err, fs.ErrExist) {
+		return err
+	}
+	fi, err := os.Lstat(dir)
+	if err != nil {
+		return err
+	}
+	st, ok := fi.Sys().(*syscall.Stat_t)
+	if !fi.IsDir() || !ok || int(st.Uid) != os.Geteuid() || fi.Mode().Perm()&0o022 != 0 {
+		return fmt.Errorf("%s is not a private directory of this user: remove it, or set XDG_RUNTIME_DIR or -socket", dir)
+	}
+	return nil
 }
 
 func hostUID() int {

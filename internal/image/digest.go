@@ -39,6 +39,9 @@ func (s *Store) SourceDigest(ref string) string {
 // against rate limits. It falls back to a GET when the registry does not
 // send Docker-Content-Digest.
 func (s *Store) RemoteDigest(ctx context.Context, ref string, auth *RegistryAuth) (string, error) {
+	if err := validateRef(ref); err != nil {
+		return "", err
+	}
 	reg, repo, tag := parseRef(ref)
 	var errs []string
 	for _, m := range s.mirrorsFor(reg) {
