@@ -41,6 +41,10 @@ sudo nyx run -d --name web --restart unless-stopped nginx:alpine
 # Limits and a read-only root with scratch space (limits need cgroups; rootless without delegation ignores them)
 sudo nyx run -d -m 256m --cpus 0.5 --pids-limit 200 nginx:alpine
 sudo nyx run --rm --read-only --tmpfs /tmp:size=64m alpine:3.20 touch /tmp/ok
+# Bind mounts (absolute paths on the nyxd host) and the host's network
+sudo nyx run --rm -v /srv/data:/data:ro alpine:3.20 ls /data
+sudo nyx run --rm --network host alpine:3.20 ip addr
+# Names: letters, digits, '-' and '_' (not as the first character: reserved for nyxd)
 
 # Logs (optional follow; tail count)
 sudo nyx logs web
@@ -359,6 +363,8 @@ All waits of one `compose up` share a deadline, `--wait-timeout` (default `5m`).
 
 **Stop grace:** per-service `stop_grace_period` maps to SIGTERM wait before `nyx stop` / compose stop forces teardown. If omitted, the daemon uses a **10s** default (similar to `docker stop`), not a multi‑minute wait.
 
+**Host network:** per-service `network_mode: host` (or a compose network with `driver: host`) shares the host network namespace, like `nyx run --network host`. Services reach each other on `127.0.0.1` (and by service name via `/etc/hosts`). Published `ports:` are not allowed with host networking — bind inside the process instead (e.g. `0.0.0.0:8080`).
+
 **Resources:** `deploy.resources.limits` (`memory`, `cpus`, `memory_swap`, `pids_limit`, `cpuset_cpus`, …) and `reservations.memory` become cgroup
 limits. A memory limit also caps memory plus swap at twice the limit unless `memory_swap` is set (equal to
 `memory` means no extra swap). Rootless without cgroup delegation, limits are not applied (the daemon
@@ -404,9 +410,13 @@ sudo nyx compose start             # start the stopped services again (dependenc
 sudo nyx compose restart api       # restart one service (or all without names)
 sudo nyx compose logs              # every service, prefixed with its name (last 200 lines each)
 sudo nyx compose logs -f --tail 50 api worker   # -f follows here; the file is --file
+sudo nyx compose ps                # service / status table (like docker compose ps)
 sudo nyx compose down            # stop + remove containers
 sudo nyx compose down -v         # also remove declared named volume dirs when safe
 ```
+
+Security notes for operators: **[Security](/docs/operations/security)**. Compose `network_mode: host`,
+`privileged: true`, and host control-socket binds print warnings on `compose up`.
 
 See **[OpenAPI spec](https://raw.githubusercontent.com/zrougamed/nyxd/main/docs/openapi.yaml)** (`ComposeProjectRequest`, `/v1/compose/up|stop|down`) and **[Roadmap](/docs/project/roadmap)** (compose gaps: no `nyx volume ls`, implicit anonymous named volumes).
 
