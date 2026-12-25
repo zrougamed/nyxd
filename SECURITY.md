@@ -27,7 +27,7 @@ You may also use the contact links under `.github/ISSUE_TEMPLATE/config.yml`
   socket permissions and `-socket-group` membership like the `docker` group.
 - Default containers use `noNewPrivileges`, a reduced capability set, seccomp,
   and (when not on host net) a network namespace. Digests of pulled blobs are
-  verified; **image signatures (cosign/sigstore) are not verified yet**.
+  verified; image signatures are verified only with `-image-policy`.
 - See [docs/security.md](docs/security.md) for operator guidance and known gaps.
 
 ## Out of scope for private reports

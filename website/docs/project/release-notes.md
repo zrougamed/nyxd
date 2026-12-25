@@ -2,8 +2,11 @@
 
 ## Unreleased
 
+## 1.4.0
+
 Security fixes in the image store and the image policy. Upgrade before pulling from registries you
-do not control, and if you use `-image-policy`.
+do not control, and if you use `-image-policy`. Compatible with 1.x; see
+[Stability and compatibility](/docs/reference/stability).
 
 ### Security
 
