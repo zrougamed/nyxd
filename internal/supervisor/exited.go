@@ -156,6 +156,10 @@ func (s *Supervisor) refreshImage(spec ContainerSpec) (ContainerSpec, error) {
 	if err != nil {
 		return spec, fmt.Errorf("image %s of container %s is no longer in the store (nyx pull %s): %w", spec.Image, spec.ID, spec.Image, err)
 	}
+	// Not the image the container was created with: check it like a new run.
+	if _, err := s.imgStore.CheckRunPolicy(spec.Image); err != nil {
+		return spec, err
+	}
 	s.log.Info("container image layers were pruned, using the current image", "id", spec.ID, "image", spec.Image)
 	spec.ImageConfig, spec.ManifestLayers, spec.BlobPaths = cfg, m.Layers, paths
 	return spec, nil

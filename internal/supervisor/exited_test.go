@@ -8,6 +8,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/zrougamed/nyxd/internal/image"
+	"github.com/zrougamed/nyxd/pkg/oci"
 )
 
 func TestExitedRecords(t *testing.T) {
@@ -110,6 +113,40 @@ func TestRefreshImage(t *testing.T) {
 	spec.BlobPaths = []string{filepath.Join(t.TempDir(), "gone")}
 	if got, err := s.refreshImage(spec); err != nil || got.BlobPaths[0] != spec.BlobPaths[0] {
 		t.Errorf("no store: %v %v", got, err)
+	}
+}
+
+// When a container's layers are gone, "nyx start" takes the image its
+// reference names now, which the image policy has to allow.
+func TestRefreshImagePolicy(t *testing.T) {
+	store, err := image.NewStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	layer, err := store.PutBlob([]byte("layer"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := &oci.Manifest{SchemaVersion: 2, Layers: []oci.Descriptor{{Digest: layer}}}
+	if err := store.SaveImage("app:1", m, &oci.ImageConfig{}); err != nil {
+		t.Fatal(err)
+	}
+	s := &Supervisor{log: quiet, imgStore: store}
+	spec := ContainerSpec{ID: "c", Image: "app:1", BlobPaths: []string{filepath.Join(t.TempDir(), "gone")}}
+	if got, err := s.refreshImage(spec); err != nil || got.BlobPaths[0] != store.BlobPath(layer) {
+		t.Errorf("no policy: %v %v", got.BlobPaths, err)
+	}
+	file := filepath.Join(t.TempDir(), "policy.yaml")
+	if err := os.WriteFile(file, []byte("default: reject\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	pol, err := image.LoadPolicy(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store.SetPolicy(pol)
+	if _, err := s.refreshImage(spec); !errors.Is(err, image.ErrPolicy) {
+		t.Errorf("rejected image used: %v", err)
 	}
 }
 
