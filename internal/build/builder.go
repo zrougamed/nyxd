@@ -231,7 +231,7 @@ func (b *Builder) Build(ctx context.Context, opts Options) (*Result, error) {
 	if err != nil {
 		return nil, err
 	}
-	f, err := os.Open(dfPath)
+	f, err := rootfs.OpenRegular(dfPath)
 	if err != nil {
 		return nil, fmt.Errorf("read Dockerfile: %w", err)
 	}

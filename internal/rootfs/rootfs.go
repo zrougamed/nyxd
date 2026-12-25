@@ -160,6 +160,19 @@ func lookupGroup(groups [][]string, spec string) (uint32, error) {
 	return 0, fmt.Errorf("unable to find group %s: no matching entries in group file", spec)
 }
 
+// OpenRegular opens p for reading if it is a regular file. Images and build
+// contexts can hold FIFOs, and opening one waits for a writer forever.
+func OpenRegular(p string) (*os.File, error) {
+	fi, err := os.Stat(p)
+	if err != nil {
+		return nil, err
+	}
+	if !fi.Mode().IsRegular() {
+		return nil, &fs.PathError{Op: "open", Path: p, Err: errors.New("not a regular file")}
+	}
+	return os.Open(p)
+}
+
 // readColonFile reads an /etc/passwd-style file from the image (scoped to
 // rootfs). A missing file yields no entries.
 func readColonFile(rootfs, name string) [][]string {
@@ -167,7 +180,7 @@ func readColonFile(rootfs, name string) [][]string {
 	if err != nil {
 		return nil
 	}
-	f, err := os.Open(p)
+	f, err := OpenRegular(p)
 	if err != nil {
 		return nil
 	}
