@@ -2,6 +2,35 @@
 
 ## Unreleased
 
+Security fixes in the image store and the image policy. Upgrade before pulling from registries you
+do not control, and if you use `-image-policy`.
+
+### Security
+
+- Digests and sizes in manifests received from a registry are validated before they are used.
+- The image policy's "verified" record belongs to the exact image that was pulled. An image that
+  replaces it under the same reference (`nyx tag`, `nyx load`, `nyx build`) has to be verified itself.
+- The image policy also applies to the base images of a build (`FROM`, `COPY --from`) that are
+  already in the store, and to `nyx start` when a container's own layers were pruned.
+- Images of different registries with the same repository and tag are stored separately; one could
+  replace the other.
+- Image references are validated everywhere, including the names inside archives given to `nyx load`.
+- Policy entries, mirrors and credentials apply to every spelling of a registry host (capitals, a
+  trailing dot, `:443`, `index.docker.io`).
+- A download stops when a registry sends more than the size the manifest declares.
+- A FIFO in an image or build context (`/etc/passwd`, `Dockerfile`, an `ADD` source) no longer blocks nyxd.
+- Rootless nyxd without `XDG_RUNTIME_DIR` refuses to use `/tmp/nyxd-<uid>` if another user owns it or
+  can write to it.
+- `/sys/devices/virtual/powercap` is masked in containers.
+- Built with Go 1.27.5 and `golang.org/x/net` 0.64.0, which fix GO-2026-7038, GO-2026-7049,
+  GO-2026-7051 and GO-2026-7052.
+
+### Upgrading
+
+- Existing images are kept. With `-image-policy`, images that need a signature must be pulled once
+  more (`nyx pull`) before `nyx run` or `nyx compose up` accepts them.
+- With `default: reject`, builds need a policy entry for their base images, including local ones.
+
 ## 1.3.0
 
 Info, metrics, events, `nyx cp`, system df/prune, compose secrets/depends_on/pull, registry
