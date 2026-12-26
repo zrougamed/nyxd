@@ -56,13 +56,14 @@ When `stream` is **true**, the response is **`application/x-ndjson`**: one JSON 
 </ParamsDetails>
 
 <RequestSchema
-  {...require("./pull-image.RequestSchema.json")}
+  title={"Body"}
+  body={{"required":true,"content":{"application/json":{"schema":{"type":"object","required":["ref"],"properties":{"ref":{"type":"string","description":"Image reference (e.g. `nginx:alpine` or `registry/repo@sha256:...`)","example":"nginx:alpine"},"stream":{"type":"boolean","description":"If true, response is NDJSON stream instead of a single JSON object"},"username":{"type":"string","description":"Optional registry user for Basic auth / token flows during pull"},"password":{"type":"string","description":"Optional registry password"},"registry_auth":{"type":"object","description":"Logins for registry mirror hosts (nyx sends them when nyxd has mirrors); never used for the registry itself","additionalProperties":{"type":"object","properties":{"username":{"type":"string"},"password":{"type":"string"}}}}},"title":"PullRequest"}}}}}
 >
   
 </RequestSchema>
 
 <StatusCodes
-  {...require("./pull-image.StatusCodes.json")}
+  responses={{"200":{"description":"Success — either one JSON document or NDJSON stream","content":{"application/json":{"schema":{"type":"object","required":["ok","ref","config"],"properties":{"ok":{"type":"boolean"},"ref":{"type":"string"},"config":{"type":"object","description":"Subset of OCI image config","properties":{"os":{"type":"string"},"architecture":{"type":"string"},"entrypoint":{"type":"array","items":{"type":"string"}},"cmd":{"type":"array","items":{"type":"string"}},"working_dir":{"type":"string"},"env_len":{"type":"integer"}}}},"title":"PullResponseJSON"}},"application/x-ndjson":{"schema":{"type":"string","format":"binary","description":"Each line is a `PullEvent` JSON object. Final line uses `phase: done` with summary fields.\n"}}}},"400":{"description":"Bad request (invalid body / missing ref)"},"502":{"description":"Registry or transport error (non-stream mode)"},"503":{"description":"Image store not configured"}}}
 >
   
 </StatusCodes>

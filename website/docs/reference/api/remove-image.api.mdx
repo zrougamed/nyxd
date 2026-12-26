@@ -52,13 +52,14 @@ Remove local image metadata for a ref
 </ParamsDetails>
 
 <RequestSchema
-  {...require("./remove-image.RequestSchema.json")}
+  title={"Body"}
+  body={{"required":true,"content":{"application/json":{"schema":{"type":"object","required":["ref"],"properties":{"ref":{"type":"string"}},"title":"ImageRemoveRequest"}}}}}
 >
   
 </RequestSchema>
 
 <StatusCodes
-  {...require("./remove-image.StatusCodes.json")}
+  responses={{"200":{"description":"Removed","content":{"application/json":{"schema":{"type":"object","required":["ok","ref"],"properties":{"ok":{"type":"boolean"},"ref":{"type":"string"}},"title":"ImageRemoveResponse"}}}},"400":{"description":"Bad request"},"503":{"description":"Image store not configured"}}}
 >
   
 </StatusCodes>

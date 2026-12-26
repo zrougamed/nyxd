@@ -51,19 +51,19 @@ under a bind mount read the mount's source.
 </Heading>
 
 <ParamsDetails
-  {...require("./container-archive-get.ParamsDetails.json")}
+  parameters={[{"name":"id","in":"path","required":true,"schema":{"type":"string"}},{"name":"path","in":"query","required":true,"description":"Absolute path in the container","schema":{"type":"string"}}]}
 >
   
 </ParamsDetails>
 
 <RequestSchema
-  {...require("./container-archive-get.RequestSchema.json")}
+  title={"Body"}
 >
   
 </RequestSchema>
 
 <StatusCodes
-  {...require("./container-archive-get.StatusCodes.json")}
+  responses={{"200":{"description":"Tar stream","content":{"application/x-tar":{"schema":{"type":"string","format":"binary"}}}},"400":{"description":"Relative path, kernel filesystem (/proc, /sys, /dev) or tmpfs mount"},"404":{"description":"No such container","or no such path in it":null},"409":{"description":"The container is not running"}}}
 >
   
 </StatusCodes>

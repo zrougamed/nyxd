@@ -50,19 +50,19 @@ lines are decoded to plain text. With `follow=1`, new lines are streamed until t
 </Heading>
 
 <ParamsDetails
-  {...require("./container-logs.ParamsDetails.json")}
+  parameters={[{"name":"id","in":"path","required":true,"schema":{"type":"string"}},{"name":"tail","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":99999},"description":"Number of trailing lines to send first (default 200)."},{"name":"follow","in":"query","required":false,"schema":{"type":"string","enum":["1","true",""]}},{"name":"plain","in":"query","required":false,"schema":{"type":"string"},"description":"When not `0`, decode JSONL log entries to text (default on)."}]}
 >
   
 </ParamsDetails>
 
 <RequestSchema
-  {...require("./container-logs.RequestSchema.json")}
+  title={"Body"}
 >
   
 </RequestSchema>
 
 <StatusCodes
-  {...require("./container-logs.StatusCodes.json")}
+  responses={{"200":{"description":"Plain text log stream (or snapshot when not following)","content":{"text/plain":{"schema":{"type":"string"}}}},"404":{"description":"No log file for this container"},"500":{"description":"Read error"}}}
 >
   
 </StatusCodes>

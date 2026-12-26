@@ -48,19 +48,19 @@ Sends the image stop signal (default SIGTERM) then SIGKILL if needed.
 </Heading>
 
 <ParamsDetails
-  {...require("./stop-container.ParamsDetails.json")}
+  parameters={[{"name":"id","in":"path","required":true,"schema":{"type":"string"}}]}
 >
   
 </ParamsDetails>
 
 <RequestSchema
-  {...require("./stop-container.RequestSchema.json")}
+  title={"Body"}
 >
   
 </RequestSchema>
 
 <StatusCodes
-  {...require("./stop-container.StatusCodes.json")}
+  responses={{"200":{"description":"Stop accepted","content":{"application/json":{"schema":{"type":"object","required":["ok","id"],"properties":{"ok":{"type":"boolean"},"id":{"type":"string"}},"title":"StopResponse"}}}},"400":{"description":"Bad request"},"404":{"description":"Container not found"},"503":{"description":"Supervisor unavailable"}}}
 >
   
 </StatusCodes>

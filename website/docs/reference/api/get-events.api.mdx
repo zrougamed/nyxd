@@ -52,19 +52,19 @@ die, oom, restart, health_status, remove; image actions: pull, build, remove.
 </Heading>
 
 <ParamsDetails
-  {...require("./get-events.ParamsDetails.json")}
+  parameters={[{"name":"since","in":"query","description":"A duration back from now (`10m`) or a time (RFC 3339 or Unix seconds)","schema":{"type":"string"}},{"name":"filter","in":"query","description":"`type=`, `event=`, `container=` or `image=`; repeat for alternatives of one key","schema":{"type":"array","items":{"type":"string"}},"style":"form","explode":true}]}
 >
   
 </ParamsDetails>
 
 <RequestSchema
-  {...require("./get-events.RequestSchema.json")}
+  title={"Body"}
 >
   
 </RequestSchema>
 
 <StatusCodes
-  {...require("./get-events.StatusCodes.json")}
+  responses={{"200":{"description":"Event stream","content":{"application/x-ndjson":{"schema":{"type":"object","properties":{"time":{"type":"string","format":"date-time"},"type":{"type":"string","enum":["container","image","events_dropped"]},"action":{"type":"string"},"id":{"type":"string"},"image":{"type":"string"},"attributes":{"type":"object","additionalProperties":{"type":"string"}}}}}}},"400":{"description":"Invalid since or filter"}}}
 >
   
 </StatusCodes>

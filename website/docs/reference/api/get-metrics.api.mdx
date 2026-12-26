@@ -48,13 +48,13 @@ runtime basics. nyxd `-metrics-listen ADDR` also serves it at `http://ADDR/metri
 </ParamsDetails>
 
 <RequestSchema
-  {...require("./get-metrics.RequestSchema.json")}
+  title={"Body"}
 >
   
 </RequestSchema>
 
 <StatusCodes
-  {...require("./get-metrics.StatusCodes.json")}
+  responses={{"200":{"description":"Metrics","content":{"text/plain":{"schema":{"type":"string"}}}}}}
 >
   
 </StatusCodes>

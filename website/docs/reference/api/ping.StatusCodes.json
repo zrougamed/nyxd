@@ -1,1 +1,0 @@
-{"responses":{"200":{"description":"OK","content":{"application/json":{"schema":{"type":"object","required":["ok"],"properties":{"ok":{"type":"boolean","example":true}},"title":"PingResponse"}}}}}}
