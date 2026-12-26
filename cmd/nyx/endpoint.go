@@ -79,6 +79,7 @@ func dialWSL(distro string) (net.Conn, error) {
 	}
 	stderr := &headBuffer{max: stderrMax}
 	cmd.Stderr = stderr
+	cmd.WaitDelay = stderrWait
 	if err := cmd.Start(); err != nil {
 		return nil, fmt.Errorf("start %s: %w (is WSL installed? see nyx machine init)", wslExe(), err)
 	}
@@ -149,6 +150,7 @@ func dialSSH(endpoint string) (net.Conn, error) {
 	}
 	stderr := &headBuffer{max: stderrMax}
 	cmd.Stderr = stderr
+	cmd.WaitDelay = stderrWait
 	if err := cmd.Start(); err != nil {
 		return nil, fmt.Errorf("start %s: %w (is an OpenSSH client installed?)", sshExe(), err)
 	}
@@ -173,8 +175,9 @@ type pipeConn struct {
 
 const (
 	stderrMax = 4096
-	// stderrWait bounds the wait for the child's last words after it closed
-	// stdout. A process it left behind can hold stderr open for much longer.
+	// stderrWait bounds the wait for the child's last words, after it closed
+	// stdout and again after it exited. A process it left behind, such as
+	// ssh's ControlPersist master, can hold stderr open for much longer.
 	stderrWait = time.Second
 )
 
