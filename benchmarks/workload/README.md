@@ -1,37 +1,36 @@
-# Reference workload
+# Workload
 
-Define **one** workload contract so all three stacks implement the same behavior.
+What `bench.py` runs, and how to set up the machines.
 
-## Recommended minimal pattern
+## Machines
 
-1. **Image:** pinned digest or immutable tag (e.g. `nginx:1.29` with digest recorded after first pull).
-2. **Container:** publish host port `8080` → container `80`, single replica.
-3. **Warm-up:** `GET /` for 30s or N requests (discard timings).
-4. **Measure:** fixed-duration load from a **separate** client (not inside the VM) to avoid skewing guest CPU.
+Create one VM, install `python3` and `wrk`, and copy its disk once per engine, so that the VMs differ only in the engine.
+Give them the same CPU count, memory and disk settings, and run one at a time.
 
-## Example load (client)
+Install the engine as an OpenRC service. On Alpine, add `iptables` for Podman and `nftables` for nyxd: published ports
+need them.
 
-```bash
-# Example only — tune -c -d to match your SLA experiment
-wrk -t4 -c100 -d60s --latency http://<VM_IP>:8080/
-```
+## Registry
 
-Record **wrk** version and full command line in the results file.
-
-## nyxd column (illustrative)
+Serve `nginx:1.29-alpine` and `alpine:3.23` from a registry that every VM reaches at the same speed, copied by digest so
+that every run uses the same images:
 
 ```bash
-sudo nyxd --log-level info   # or debug for one traced run
-nyx pull nginx:1.29
-nyx run -d -p 8080:80 nginx:1.29
-# … run client from host …
-nyx stop <id> && nyx rm <id>
+crane registry serve --address 127.0.0.1:15000 --disk ./registry
+crane copy --platform linux/amd64 nginx:1.29-alpine 127.0.0.1:15000/nginx:1.29-alpine
+crane copy --platform linux/amd64 alpine:3.23 127.0.0.1:15000/alpine:3.23
 ```
 
-## Docker / Podman
+In the VM, forward `localhost:5000` to it (for example with `socat`): Docker and nyxd use plain HTTP for `localhost`
+only. Podman needs `insecure = true` for `localhost:5000` in `/etc/containers/registries.conf.d/`.
 
-Keep port mapping and image ref aligned with the nyxd column. Document whether Podman is **rootful** or **rootless**; stay consistent across runs.
+## Steps
 
-## Optional “same load” script
+1. Five times: delete the engine's data, drop the page cache, pull nginx, start it with `-p 8080:80` and wait for
+   HTTP 200.
+2. Fifteen times: start nginx, wait for HTTP 200, stop it, remove it.
+3. Thirty times: `run --rm alpine true`.
+4. Measure the engine's memory without a container, then with nginx running.
+5. `wrk -t2 -c64`: 10 seconds of warm-up, then three runs of 20 seconds.
 
-Add a small `run-load.sh` here if you automate the client phase; keep it POSIX `sh` and dependency-light where possible.
+Repeat the whole run in the reverse engine order, to see how much the host's own load changes the numbers.

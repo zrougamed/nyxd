@@ -1,41 +1,32 @@
-# Benchmark run — _title / date_
+# Benchmark series: IMAGE, YYYY-MM-DD
 
-## Summary
+What was compared, and the main result in one or two sentences.
 
-_One paragraph: what was compared and the main takeaway._
+## Environment
 
-## Results table
+| Setting | Docker VM | Podman VM | nyxd VM |
+|---------|-----------|-----------|---------|
+| Engine and version | | | |
+| Container runtime | | | |
+| Guest OS and kernel | | | |
+| CPU, memory, disk | | | |
+| Hypervisor | | | |
+| Load generator | | | |
 
-| Metric | Docker (VM A) | Podman (VM B) | nyxd (VM C) | Notes |
-|--------|---------------|---------------|-------------|-------|
-| Image pull (cold) | | | | same ref, clear cache method |
-| First request after start | | | | define “ready” |
-| Steady RSS (daemon + workload) | | | | how measured |
-| p50 / p99 latency (ms) | / / | / / | / / | load tool + RPS |
-| Throughput (req/s) | | | | |
-| Stop + remove total (s) | | | | |
-| Disk used (image + layers) | | | | `df` / `du` method |
+## Results
 
-## Commands log
+| Measurement | Docker | Podman | nyxd |
+|-------------|-------:|-------:|-----:|
+| Start until HTTP 200 | | | |
+| `run --rm alpine true` | | | |
+| Stop / remove | | | |
+| Pull | | | |
+| Pull and start until HTTP 200 | | | |
+| Requests per second | | | |
+| Latency, median / 99th percentile | | | |
+| Engine memory, none / one container | | | |
+| Disk used | | | |
 
-### Docker
+## Differences from the standard workload
 
-```text
-(paste exact sequence)
-```
-
-### Podman
-
-```text
-(paste exact sequence)
-```
-
-### nyxd / nyx
-
-```text
-(paste exact sequence)
-```
-
-## Raw artifacts
-
-_Link or list paths under `results/…` for logs, wrk output, `ps` snapshots._
+Anything changed in [`workload/README.md`](workload/README.md) or `bench.py`, or "None".
