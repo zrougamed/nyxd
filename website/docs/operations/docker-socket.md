@@ -25,12 +25,12 @@ accepts privileged create/exec); treat socket access as full host-engine
 privilege either way.
 
 Rootless nyxd cannot usefully mount a root-owned Docker socket unless that
-socket is reachable from the user namespace (unusual). Prefer rootful nyxd for
-this hybrid path, or run the legacy tool on the host.
+socket is reachable from the user namespace. Use rootful nyxd for this, or run the
+tool on the host.
 
 ## Docker-in-Docker (dockerd inside a container)
 
-True DinD needs a Docker daemon **inside** the container (privileged or with
+Docker-in-Docker needs a Docker daemon **inside** the container (privileged or with
 enough capabilities, nested storage, and usually `seccomp_profile: unconfined`).
 nyxd can start such a workload when the image provides `dockerd`, for example:
 
@@ -44,9 +44,9 @@ services:
       DOCKER_TLS_CERTDIR: ""
 ```
 
-That is still Docker-in-Docker, not “nyxd pretending to be Docker”. There is
-no Docker API shim in nyxd today; use `nyx` / `GET/POST /v1/...` for nyxd-native
-automation, or mount a real Docker socket as above for Docker API clients.
+The Docker API there comes from the `dockerd` in the container. nyxd itself has no
+Docker API: automate it with `nyx` or its [own API](/docs/reference/api), and give Docker API
+clients a real Docker socket as above.
 
 ## Prefer nyxd-native where possible
 

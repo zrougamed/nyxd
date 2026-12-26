@@ -20,18 +20,18 @@ function Hero() {
       <div className={clsx('container', styles.heroInner)}>
         <div className={styles.heroContent}>
           <Link className={styles.badge} to="/docs/project/release-notes">
-            nyxd 1.0 is out · release notes →
+            nyxd 1.5 release notes →
           </Link>
 
           <Heading as="h1" className={styles.heroTitle}>
-            Container runtime<br />
-            <span className={styles.heroAccent}>without the weight.</span>
+            Containers on Linux,<br />
+            <span className={styles.heroAccent}>without Docker.</span>
           </Heading>
 
           <p className={styles.heroSubtitle}>
             nyxd is a Linux-native OCI orchestrator built on{' '}
-            <code>crun</code>. Zero Docker. Zero containerd. Just a clean
-            control plane you actually understand.
+            <code>crun</code>. One daemon runs your containers and Compose
+            stacks, without Docker or containerd.
           </p>
 
           <div className={styles.heroActions}>
@@ -79,7 +79,7 @@ function StatsBar(): ReactNode {
     {value: 'crun',    label: 'OCI Runtime'},
     {value: 'native',  label: 'Default network'},
     {value: '1.x',     label: 'Stable API + CLI'},
-    {value: 'arm64',   label: 'Also supported'},
+    {value: 'x86_64, arm64', label: 'Architectures'},
   ];
   return (
     <div className={styles.statsBar}>
@@ -104,38 +104,38 @@ const features: Feature[] = [
   {
     tag: 'RUNTIME',
     title: 'No container runtime stack',
-    body: 'nyxd calls crun directly. No Docker daemon, no containerd shim, no unnecessary overhead on your host.',
+    body: 'nyxd calls crun directly. There is no Docker daemon and no containerd shim.',
     href: '/docs/',
   },
   {
     tag: 'NETWORK',
     title: 'In-process networking',
-    body: 'Native bridge + IPAM + nftables NAT runs fully inside nyxd — no CNI binaries required unless you want them.',
+    body: 'nyxd sets up the bridge, IP addresses and nftables port rules itself. CNI plugins are optional.',
     href: '/docs/operations/networking',
   },
   {
     tag: 'COMPOSE',
-    title: 'Compose-compatible workflow',
-    body: 'nyx compose up parses a Compose subset — services, env, mounts, depends_on, health checks — no Docker needed.',
+    title: 'Compose stacks',
+    body: 'nyx compose up runs a subset of the Compose format: services, environment, mounts, depends_on and health checks.',
     href: '/docs/getting-started/usage',
   },
   {
     tag: 'SUPERVISOR',
-    title: 'Supervisor + restart policies',
+    title: 'Restarts and health checks',
     body: 'Restart policies with backoff, health checks, and containers that keep running and are re-adopted when the daemon crashes or restarts.',
     href: '/docs/getting-started/usage',
   },
   {
     tag: 'API',
-    title: 'REST control plane',
-    body: 'Every operation is on a Unix-socket HTTP API, documented as OpenAPI 3 and kept compatible for all of 1.x.',
+    title: 'HTTP API',
+    body: 'Every operation is available over HTTP on a Unix socket, described in OpenAPI 3 and kept compatible for all of 1.x.',
     href: '/docs/reference/stability',
   },
   {
     tag: 'SECURITY',
-    title: 'Secure by default',
-    body: 'NoNewPrivileges, minimal capabilities, masked /proc, per-container network namespace, digest verification on every pull.',
-    href: '/docs/',
+    title: 'Container hardening',
+    body: 'No new privileges, reduced capabilities, a seccomp profile, masked /proc paths, and digest checks on every pull.',
+    href: '/docs/operations/security',
   },
 ];
 
@@ -145,11 +145,11 @@ function Features(): ReactNode {
       <div className="container">
         <div className={styles.sectionHeader}>
           <Heading as="h2" className={styles.sectionTitle}>
-            Everything you need. Nothing you don&apos;t.
+            What nyxd does
           </Heading>
           <p className={styles.sectionSubtitle}>
-            A focused feature set for operators who want predictable container
-            orchestration on bare Linux hosts.
+            It runs containers and Compose stacks on a single Linux host.
+            On macOS and Windows it runs in a small Linux VM.
           </p>
         </div>
         <div className={styles.featureGrid}>
@@ -158,7 +158,7 @@ function Features(): ReactNode {
               <span className={styles.featureTag}>{f.tag}</span>
               <strong className={styles.featureTitle}>{f.title}</strong>
               <p className={styles.featureBody}>{f.body}</p>
-              <span className={styles.featureMeta}>Read section</span>
+              <span className={styles.featureMeta}>Read more</span>
             </Link>
           ))}
         </div>
@@ -175,11 +175,11 @@ function Cta(): ReactNode {
         <div className={styles.ctaInner}>
           <div>
             <Heading as="h2" className={styles.ctaTitle}>
-              Ready to ditch the daemon stack?
+              Install nyxd
             </Heading>
             <p className={styles.ctaBody}>
-              Pick your system and have nyxd running a container in under 60
-              seconds, on Linux, macOS or Windows.
+              Choose your system and run your first container, on Linux, macOS
+              or Windows.
             </p>
           </div>
           <div className={styles.ctaActions}>
@@ -201,7 +201,7 @@ export default function Home(): ReactNode {
   const {siteConfig} = useDocusaurusContext();
   return (
     <Layout
-      title={`${siteConfig.title} — ${siteConfig.tagline}`}
+      title={`${siteConfig.title}: ${siteConfig.tagline}`}
       description="Official documentation for nyxd, the minimal OCI container orchestrator for Linux.">
       <Hero />
       <StatsBar />

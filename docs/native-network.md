@@ -1,4 +1,4 @@
-# nyxd Native Network Plugin
+# Native networking
 
 For **daemon flags**, **systemd**, **`nyx` vs `nyxd`**, and the **`network.Backend`** abstraction, see [Networking overview](networking.md).
 
@@ -23,33 +23,25 @@ services:
     networks: [runner]
 ```
 
-## Why no external CNI binaries
+## No CNI binaries
 
-The standard `containernetworking/plugins` approach requires external binaries
-(`bridge`, `host-local`, `loopback`, `portmap`) installed at `/opt/cni/bin/`.
-These binaries:
+The CNI plugins are separate binaries (`bridge`, `host-local`, `loopback`, `portmap`) that every host must
+install and update, and that run on each container start and stop. The native driver does the same work inside
+nyxd, with netlink calls from Go.
 
-- Expand the attack surface (additional binaries on disk, each with their own CVE history)
-- Add a deployment dependency (must be installed at the right version on every node)
-- Introduce exec latency on every container start/stop
-- Have a track record of CVEs
-
-
-we can do better: implement all of this directly in Go using raw netlink syscalls.
-
-## What the native plugin does
+## What the native driver does
 
 ```
 internal/network/native/
 ├── bridge.go    Core: bridge, veth, IPAM, netns, port mappings, nftables
-└── manager.go   Drop-in Manager — same interface as the exec-based CNI manager
+└── manager.go   Manager: same interface as the CNI manager
 ```
 
 ### On container start (Setup)
 
 ```
 1. ensureBridge()       → creates nyxbr0 (10.88.0.1/16), brings it up
-                           idempotent — sync.Once, safe to call from N goroutines
+                           idempotent (sync.Once), safe for concurrent calls
                            also installs host firewall ACCEPT rules (see below)
 2. globalIPAM.allocate() → atomically assigns next free IP from 10.88.0.0/16
                             file-backed: /var/lib/nyxd/ipam/<hex-ip> → containerID
@@ -79,7 +71,7 @@ With `bridge-nf-call-iptables=1`, UFW’s FORWARD DROP blocks container↔contai
 
 ## IPAM design
 
-The IPAM is intentionally simple and crash-safe:
+Each lease is a file, so leases survive a crash:
 
 ```
 /var/lib/nyxd/ipam/
@@ -93,13 +85,12 @@ The IPAM is intentionally simple and crash-safe:
 - Allocation: scan for lowest unused address, write atomically
 - Release: find file with matching container ID content, remove
 - Concurrent-safe via `sync.Mutex`
-- Survives daemon restart — leases persist on disk
+- Leases stay on disk across daemon restarts
 
 ## Port mappings
 
-Port mappings use nftables via the `nft` binary (one-time setup of table/chains,
-then one `nft add rule` per mapping). This is the only remaining binary dependency,
-and `nft` has zero CVEs in its history.
+Published ports use nftables through the `nft` binary: the table and chains are created once, then each
+mapping adds its rules. Without `nft`, a container with published ports does not start.
 
 The nftables table created:
 
@@ -122,14 +113,14 @@ table ip nyxd-nat {
 ```
 
 On daemon start, **native** mode best-effort enables **`net.ipv4.conf.all.route_localnet=1`**
-(and `default`) so IPv4 **localhost → published port → container** DNAT is actually routed.
+(and `default`) so IPv4 **localhost → published port → container** DNAT is routed.
 Without that sysctl, `curl http://127.0.0.1:<hostPort>` often fails while the same port from another machine works.
 
-**IPv6:** published ports are IPv4-only today; use `curl -4` or `http://127.0.0.1:...` if your resolver prefers `::1` for `localhost`.
+**IPv6:** published ports are IPv4 only; use `curl -4` or `http://127.0.0.1:...` if your resolver prefers `::1` for `localhost`.
 
 ## Switching between native and exec CNI
 
-**Default (nyxd ≥ current):** `nyxd` uses **`-net-driver=native`** — in-process bridge/veth/IPAM
+By default, `nyxd` uses **`-net-driver=native`**: in-process bridge/veth/IPAM
 (`internal/network/native`). No `bridge` / `host-local` binaries under `/opt/cni/bin`.
 
 To use standard CNI plugins instead:
@@ -150,7 +141,7 @@ import "github.com/zrougamed/nyxd/internal/network"
 net := network.NewManager("nyx", cfg.CNIConfDir, cfg.CNIBinDir)
 ```
 
-## Kernel modules required by the native plugin
+## Kernel modules
 
 ```
 bridge          # nyxbr0 bridge interface type
@@ -163,4 +154,4 @@ nft_nat         # nftables NAT
 nft_chain_nat   # nftables NAT chain hooks
 ```
 
-See `docs/kernel-requirements.md` for the full module list and sysctl configuration.
+See [Kernel requirements](kernel-requirements.md) for the full module list and sysctls.

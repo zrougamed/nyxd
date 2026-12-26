@@ -1,8 +1,7 @@
 # Benchmark results
 
-Store one markdown file per experiment, e.g.:
+One JSON file per series, named `YYYY-MM-DD-<image>.json`: a list with the output of every `bench.py` run, plus its
+`round`. Times are in seconds, memory and disk in MiB.
+[`../README.md`](../README.md) has the environment and the tables of the latest series.
 
-- `2026-05-16-nginx-alpine-r1.md` — first run, note QEMU and package versions in the header.
-- Prefer copying [`../TEMPLATE.md`](../TEMPLATE.md) and filling tables; attach raw `wrk`/log files in the same directory if small, or link to external storage for large artifacts.
-
-Do not commit secrets, customer data, or licensed binaries you are not allowed to redistribute.
+To add a series, copy [`../TEMPLATE.md`](../TEMPLATE.md) next to the JSON file and complete it.

@@ -40,20 +40,14 @@ used where overlayfs is not available or not wanted (image builds, non-overlay s
   example `security.capability` file capabilities) are preserved.
 - **Ownership and modes are preserved** when nyxd runs as root, including setuid/setgid bits, the same as Docker.
   Containers run with `noNewPrivileges`, so setuid binaries cannot gain privileges inside a container.
-- **Compression:** gzip and uncompressed layers. zstd layers are rejected with a clear error.
+- **Compression:** gzip and uncompressed layers. zstd layers are rejected with an error.
 
 ## Creating layers
 
 `layer.Diff` turns an overlayfs upper directory back into an OCI layer tar. Whiteouts become `.wh.` entries,
 opaque directories get a `.wh..wh..opq` marker, and hardlinks are kept. Output is deterministic (sorted entries,
 no atime/ctime, optional mtime clamp like `SOURCE_DATE_EPOCH`). `layer.WriteBlob` gzips the result and returns
-the blob digest, diffID and size. This is the base for `nyx build` and image commits.
-
-## Upgrading from older versions
-
-Before this change, layers were extracted with the host `tar` into `{baseDir}/overlay/_cache/`. That path did not
-apply whiteouts across layers (files deleted in an upper layer were still visible) and dropped file ownership.
-On startup nyxd deletes `_cache/` unless a running container still has it mounted, and new containers use `_layers/`.
+the blob digest, diffID and size. `nyx build` uses it.
 
 ## Testing
 
@@ -62,5 +56,5 @@ make test           # unit tests (traversal, symlink escape, whiteouts, opaque d
 make test-overlay   # mounts real overlayfs inside an unprivileged user + mount namespace
 ```
 
-`make test-overlay` needs unprivileged user namespaces (`unshare -Urm`). On Ubuntu 24.04+ you may need
+`make test-overlay` needs unprivileged user namespaces (`unshare -Urm`). On Ubuntu 24.04 and later, allow them with
 `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`.

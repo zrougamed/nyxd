@@ -6,29 +6,28 @@ slug: /
 
 # nyxd
 
-`nyxd` is a minimal OCI container orchestrator for Linux, built around `crun` and a small control plane.
-
-It is designed for operators who want a lightweight runtime stack without Docker, Podman, or containerd.
+`nyxd` runs OCI containers and Compose stacks on a Linux host. It starts each container with `crun` and needs
+no Docker, Podman or containerd. `nyx` is its command-line client.
 
 ## What you get
 
-- Native in-process networking by default, with optional CNI.
-- Compose-style workflow via `nyx compose`.
-- Supervisor with restart policies and state reconciliation.
-- OCI bundle generation, image pulling, and runtime lifecycle control.
-- Health checks (exec/http/tcp), logs, and Unix socket control API.
+- Networking built into the daemon, with optional CNI plugins.
+- Compose stacks with `nyx compose`.
+- Restart policies, and containers that keep running when the daemon crashes.
+- Image pull, build, push, save and load.
+- Health checks (exec, HTTP, TCP), logs, metrics and an HTTP API on a Unix socket.
 
-## Start Here
+## Start here
 
 - Installation: [Install nyxd](/docs/getting-started/install)
 - Feature matrix (Linux / macOS / Windows, rootful / rootless): [Platform matrix](/docs/getting-started/platform-matrix)
 - CLI and daemon usage: [Usage](/docs/getting-started/usage)
 - Networking model: [Networking](/docs/operations/networking)
-- API contract: [API Reference](/docs/reference/api)
+- HTTP API: [API reference](/docs/reference/api)
 
-## Architecture at a glance
+## Source layout
 
-Core subsystems in this repository:
+[Architecture](/docs/project/architecture) describes how these work together.
 
 - `internal/image`: OCI image fetch and digest verification.
 - `internal/overlay`: overlayfs rootfs lifecycle.

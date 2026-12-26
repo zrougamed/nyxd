@@ -121,7 +121,8 @@ sudo pacman -Sy nyxd`,
     label: 'Alpine',
     family: 'linux',
     hint: 'apk',
-    steps: linuxSteps(`sudo addgroup "$USER" nyx
+    steps: linuxSteps(`sudo apk add nftables        # publishing ports needs it
+sudo addgroup "$USER" nyx
 su -l "$USER"        # a new login shell with the group
 nyx ping`),
     manual: {
@@ -129,7 +130,7 @@ nyx ping`),
       lang: 'bash',
       code: `sudo wget -qO /etc/apk/keys/nyxd.rsa.pub https://pkgs.nyxd.io/alpine/nyxd.rsa.pub
 echo https://pkgs.nyxd.io/alpine | sudo tee -a /etc/apk/repositories
-sudo apk add nyxd`,
+sudo apk add nyxd nftables`,
     },
   },
   {
@@ -303,10 +304,10 @@ function Steps({platform}: {platform: Platform}) {
         {platform.family === 'windows' ? (
           <CodeBlock language="powershell">{`# Download first to pass options
 irm https://pkgs.nyxd.io/install.ps1 -OutFile install.ps1
-.\\install.ps1 -Version v1.0.0     # a given release
+.\\install.ps1 -Version v1.5.0     # a given release
 .\\install.ps1 -Uninstall          # remove nyx; add -Purge to delete the distro too`}</CodeBlock>
         ) : (
-          <CodeBlock language="bash">{`curl -fsSL https://pkgs.nyxd.io/install.sh | sh -s -- --version v1.0.0   # a given release
+          <CodeBlock language="bash">{`curl -fsSL https://pkgs.nyxd.io/install.sh | sh -s -- --version v1.5.0   # a given release
 curl -fsSL https://pkgs.nyxd.io/install.sh | sh -s -- --no-start         # set up, do not start
 curl -fsSL https://pkgs.nyxd.io/install.sh | sh -s -- --uninstall        # remove (add --purge for data)`}</CodeBlock>
         )}

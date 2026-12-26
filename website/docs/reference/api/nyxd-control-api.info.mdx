@@ -39,7 +39,7 @@ curl -sS --unix-socket /run/nyxd/nyxd.sock http://localhost/v1/ping
 
 Replace `/run/nyxd/nyxd.sock` with your socket path or `NYXD_SOCKET` / `nyx -socket`.
 
-**Authentication:** none today (local trust). Socket permissions are typically `0660`.
+**Authentication:** none. Access is controlled by the permissions of the socket, `0660` by default.
 
 **Errors:** many routes use `text/plain` bodies from `http.Error`; JSON endpoints return `application/json` on success.
 

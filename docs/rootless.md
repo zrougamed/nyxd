@@ -124,13 +124,13 @@ sees the same `localhost` and the same ports.
 - `/etc/resolv.conf` is the host's, so DNS works as on the host (including `127.0.0.53`). The embedded DNS
   (`<name>.nyxd.local`) is not used.
 
-`-net-driver=native` needs real root and is rejected in rootless mode. Isolated rootless networks (through `pasta`)
-are planned.
+`-net-driver=native` needs real root and is rejected in rootless mode. Rootless containers cannot have
+separate networks.
 
 ## Limits compared to rootful
 
 - **No resource limits.** The daemon's namespace owns no cgroup, so crun runs with `--cgroup-manager=disabled`.
-  `cpus`/`memory`/`pids` settings are dropped with a warning. (cgroup v2 delegation is planned.)
+  `cpus`/`memory`/`pids` settings are dropped with a warning.
 - **No host-only privileges.** Containers cannot load kernel modules, change host network settings, or create
   device nodes, even with `--privileged`; those need real root.
 - **Files are owned by subordinate IDs on disk.** You cannot delete everything under `~/.local/share/nyxd` with a

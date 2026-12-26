@@ -1,18 +1,18 @@
 # Installing nyxd on Linux
 
-**nyxd** runs on **any** Linux host that meets the kernel and tooling requirements below (desktop, VM, VPS, edge box, ARM or x86). It was first written for a home **Raspberry Pi** so containers could run without Docker or a heavy daemon; that same footprint applies everywhere you want a minimal stack.
+nyxd runs on any x86_64 or arm64 Linux host that meets the requirements below, from a Raspberry Pi to a server.
 
-Typical setups: run **nyxd** on the host and **nyx** locally, or call the Unix-socket HTTP API from another machine you trust. For macOS/Windows machines and rootful vs rootless feature differences, see [Platform matrix](/docs/getting-started/platform-matrix).
+For what works on each system, rootful and rootless, see [Platform matrix](/docs/getting-started/platform-matrix).
 
 ## What you need on each Linux host
 
 | Requirement | Notes |
 |-------------|--------|
 | **Linux** with **overlayfs**, **namespaces**, **cgroups** | Debian, Fedora, Ubuntu, Raspberry Pi OS 64-bit, cloud images, etc. |
-| **Root** for `nyxd` | Overlay, netns, and crun state require root today. |
+| **Root** for `nyxd` | Needed for native networking and resource limits. Without root, nyxd runs [rootless](#rootless-no-root-at-all). |
 | **crun** | `apt install crun`, `dnf install crun`, or build from source. |
-| **Kernel modules** | See [kernel requirements](/docs/operations/kernel-requirements) — `overlay`, `bridge`, `veth`, `br_netfilter`, nftables NAT, etc. |
-| **nft** (optional but recommended) | Used for port maps with the **native** network driver. |
+| **Kernel modules** | See [kernel requirements](/docs/operations/kernel-requirements): `overlay`, `bridge`, `veth`, `br_netfilter`, nftables NAT, etc. |
+| **nftables** (`nft`) | Needed to publish ports with the native network driver. The nyxd packages do not install it: add your distribution's `nftables` package where `nft` is missing. |
 | **Go 1.27+** (build only) | On the target host or cross-compile from a dev machine. |
 
 Networking defaults to **`-net-driver=native`** (no `/opt/cni/bin`). See [networking](/docs/operations/networking).
@@ -42,14 +42,14 @@ What it does:
 | Debian, Ubuntu, Fedora, RHEL, Rocky, openSUSE, Arch, Alpine | the nyxd package repository ([below](#package-repositories)) and the `nyxd` package from it, so upgrades and removal go through your package manager; `crun` comes as a dependency | enabled and started for the init system in use |
 | Any other Linux (Void, Gentoo, Slackware, ...) | `nyxd`, `nyx` in `/usr/local/bin`; installs `crun` when it can | same |
 | Linux, `--rootless` | `nyxd`, `nyx` in `~/.local/bin`, no root | systemd **user** service |
-| macOS | `nyx` in `/usr/local/bin`, vfkit (Homebrew), the nyx VM that runs `nyxd` | launchd agent runs `nyx machine run` at login ([macos.md](/docs/getting-started/macos)) |
+| macOS | `nyx` in `/usr/local/bin`, vfkit (Homebrew), the nyx VM that runs `nyxd` | launchd agent runs `nyx machine run` at login ([macOS](/docs/getting-started/macos)) |
 | Windows | `nyx.exe` in `%LOCALAPPDATA%\Programs\nyx` (added to `PATH`), the nyx WSL2 distro | logon task "nyx machine" runs `nyx machine start` |
 
 The service is set up for **systemd**, **OpenRC**, **runit** or **SysV init**, whichever the machine runs (no
 running init, as in a container: it says how to start `nyxd` by hand). Options:
 
 ```bash
-curl -fsSL .../install.sh | sh -s -- --version v0.10.0     # a given release
+curl -fsSL .../install.sh | sh -s -- --version v1.5.0     # a given release
 curl -fsSL .../install.sh | sh -s -- --method package      # the release package once, no repository
 curl -fsSL .../install.sh | sh -s -- --method binary       # skip the native package
 curl -fsSL .../install.sh | sh -s -- --rootless            # per user, no root daemon
@@ -96,7 +96,7 @@ sudo zypper --gpg-auto-import-keys install -y nyxd
 ```bash
 sudo wget -qO /etc/apk/keys/nyxd.rsa.pub https://pkgs.nyxd.io/alpine/nyxd.rsa.pub
 echo https://pkgs.nyxd.io/alpine | sudo tee -a /etc/apk/repositories
-sudo apk add nyxd
+sudo apk add nyxd nftables        # nftables: for published ports
 ```
 
 **Arch Linux** (x86_64; aarch64 for Arch Linux ARM)
@@ -108,7 +108,7 @@ printf '[nyxd]\nServer = https://pkgs.nyxd.io/arch/$arch\n' | sudo tee -a /etc/p
 sudo pacman -Sy nyxd
 ```
 
-From then on `apt upgrade`, `dnf upgrade`, `zypper update`, `apk upgrade` or `pacman -Syu` installs new nyxd
+`apt upgrade`, `dnf upgrade`, `zypper update`, `apk upgrade` or `pacman -Syu` installs new nyxd
 releases. The repositories keep the last five releases.
 
 ## Install from a release package
@@ -171,7 +171,9 @@ See **[Windows](/docs/getting-started/windows)**.
 
 With a **rootful** `nyxd`, the **`nyx` client** can run as a normal user if it can open the control socket.
 
-1. **Create a POSIX group** (once), e.g. `nyxd`:
+The packages and installers set this up with the group `nyx`: only step 2 is left, with `nyx` as the group. By hand:
+
+1. **Create a group**, for example `nyxd`:
 
    ```bash
    sudo getent group nyxd >/dev/null || sudo groupadd --system nyxd
@@ -191,7 +193,7 @@ With a **rootful** `nyxd`, the **`nyx` client** can run as a normal user if it c
 
    With **systemd**, append `--socket-group=nyxd` to `ExecStart=` in **`nyxd.service`** (the group must exist before the unit starts).
 
-4. Install **`nyx`** (and **`nyxd`**) to **`PATH`**, e.g. **`/usr/bin`** — the binary stays world-executable `755`; access control is the socket, not the file mode on `nyx`:
+4. Install **`nyx`** (and **`nyxd`**) to **`PATH`**, for example `/usr/bin`. Access is controlled by the socket, not by the file mode of `nyx`:
 
    ```bash
    sudo make install-usr
@@ -201,8 +203,7 @@ With a **rootful** `nyxd`, the **`nyx` client** can run as a normal user if it c
 
 Socket-group membership is **root-equivalent for container operations**: the API accepts
 `privileged`, capability changes, host bind mounts, and host networking. Treat the `nyx` /
-`nyxd` group like `docker` group access—only trusted operators. The daemon still runs those
-actions as root (or as the rootless userns owner).
+`nyxd` group like the `docker` group and add only trusted operators.
 
 ## Build on the target host
 
@@ -224,7 +225,7 @@ make build-arm64
 scp bin/nyxd-arm64 myarm64:/tmp/nyxd && ssh myarm64 'sudo install -m 755 /tmp/nyxd /usr/local/bin/nyxd'
 ```
 
-Build the **nyx** client for `GOOS=linux GOARCH=arm64` the same way (add a Makefile target if you want both binaries in one shot).
+Build the **nyx** client for `GOOS=linux GOARCH=arm64` the same way.
 
 ## Optional: CNI plugins
 
@@ -237,12 +238,13 @@ sudo make install-cni
 ## systemd
 
 ```bash
-sudo cp nyxd.service /etc/systemd/system/
+sudo cp packaging/linux/nyxd.service /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now nyxd
 ```
 
-The unit in this repo uses **`Type=notify`** but the daemon does not call `sd_notify` yet — if systemd complains, switch the unit to **`Type=simple`**. See comments in `nyxd.service`.
+The unit starts `/usr/bin/nyxd` (install with `make install-usr`) and gives the `nyx` group access to the socket, so the
+group must exist.
 
 ## Data directories
 
@@ -266,14 +268,14 @@ NYXD_OPTS="-log-dir /run/nyxd/logs -log-max-size 1m -log-max-files 2"
 - Mount the data partition with `noatime` so reads do not cause writes either.
 - To check the effect, compare the card's written sectors (field 10 of
   `grep mmcblk0 /proc/diskstats`) over an hour before and after the change.
-- A USB SSD for `--base-dir` avoids the problem altogether, images and volumes included.
+- A USB SSD for `--base-dir` keeps images and volumes off the card too.
 
 ## Next steps
 
-- **[Usage](/docs/getting-started/usage)** — `nyx` commands and `curl` examples  
-- **[OpenAPI spec](https://raw.githubusercontent.com/zrougamed/nyxd/main/docs/openapi.yaml)** — HTTP API contract  
-- **[Networking](/docs/operations/networking)** — native vs CNI, `nyx run` / stop behavior  
-- **[QEMU Alpine](/docs/operations/qemu-alpine)** — try nyxd inside QEMU with Alpine 3.23 before touching bare metal  
+- **[Usage](/docs/getting-started/usage)**: `nyx` commands and `curl` examples  
+- **[OpenAPI spec](https://raw.githubusercontent.com/zrougamed/nyxd/main/docs/openapi.yaml)**: HTTP API contract  
+- **[Networking](/docs/operations/networking)**: native vs CNI, `nyx run` / stop behavior  
+- **[QEMU Alpine](/docs/operations/qemu-alpine)**: try nyxd in an Alpine 3.23 VM  
 
 ## Security scanning (dev machine)
 
