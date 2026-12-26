@@ -1,0 +1,29 @@
+---
+id: api-reference
+title: API reference
+description: Every endpoint of the nyxd control API, and how to call it over its Unix socket.
+slug: /reference/api
+hide_table_of_contents: true
+---
+
+import ApiIndex from '@site/src/components/ApiIndex';
+
+nyxd serves its control API over HTTP on a Unix socket. `nyx` uses the same API, so anything the CLI
+does can be scripted.
+
+```bash
+curl --unix-socket /run/nyxd/nyxd.sock \
+  http://localhost/v1/ping
+```
+
+- **Socket:** `/run/nyxd/nyxd.sock`, or `$XDG_RUNTIME_DIR/nyxd/nyxd.sock` for a rootless daemon.
+- **Access:** the socket's file permissions. There is no login: whoever can open the socket controls the
+  daemon. See [Security](/docs/operations/security).
+- **Errors:** an HTTP error status with a plain text message.
+- **Streams:** build, push and events answer with one JSON object per line, and so do pull and run with
+  `stream: true`.
+- **Compatibility:** `/v1` does not break within 1.x. See [Stability](/docs/reference/stability).
+
+The specification is [openapi.yaml](https://nyxd.io/openapi.yaml) (OpenAPI 3), for client generators and API tools.
+
+<ApiIndex />

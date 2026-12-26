@@ -18,7 +18,7 @@ Build provenance, with [slsa-verifier](https://github.com/slsa-framework/slsa-ve
 (no key needed; releases after v1.2.0):
 
 ```bash
-TAG=<release tag, e.g. v1.3.0>
+TAG=<release tag, e.g. v1.5.0>
 curl -fsSLO "https://github.com/zrougamed/nyxd/releases/download/$TAG/nyxd.intoto.jsonl"
 slsa-verifier verify-artifact nyxd_${TAG#v}_amd64.deb \
   --provenance-path nyxd.intoto.jsonl \

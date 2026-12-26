@@ -1,11 +1,11 @@
 ---
 id: prune-images
-title: "Remove local image metadata not referenced by any supervised container"
-description: "Uses in-memory supervisor container specs (`ContainerSpec.Image` strings) as the keep set."
-sidebar_label: "Remove local image metadata not referenced by any supervised container"
+title: "Prune unused images"
+description: "Removes images that no supervised container uses."
+sidebar_label: "Prune unused images"
 hide_title: true
 hide_table_of_contents: true
-api: eJzNVk1v3DYQ/SsDnhxBltZp44NSFHAcF3U/EsPeAC1sw+JKsyvGFEcZUmsLi/3vxVAy1l/NoafuYSGRnOHMvHlvtFFBr7wqLpVp9Qq9uk5Vjb5i0wVDThXqi0cPxu232BIP4PsOeW08MVTkgjYOGXyHlYe98vhh5aLDKjsVjyX4wMat/BvQHkKDcIvYgceQXbmPhB4cBajRYsDoEV2AhaWFh97VyFDGl9w3+u27wzK7cipV1CFrie+0VoXquHd4OoafKsZvPfrwgepBFZv4ahhrVSy19Ziq6Q7Z011nTRUd5V+9ZLtRvmqw1fIUhg5VoWjxFaugUtWxXBsMetmtebjh3j06uCCyqCW8pwU8XULgHlMgZwewxgdgXEotdIA76m0NCwTGltZYZ2q7TVUwwYrLmNSZpHc+ZqW2W9ln9B05P0bydjaLAT25NBoBo++txP6fk96V71LRreQ25S1bMWKVKuNueo/SOk9rRLevlGebfqd2253b3aZm1oNcE7D1j9bHxooFmyLY7RkXcIX8Aoxj6l0AWkJtfDCuChD7fkSkQcFi1+NY73rc/zsyIxYTND++hsYHXQM/IJiqd7MfXp6JHsEHYgTixzwTglTklmbVCxJyS4uhodj75GNv6tCoQuXrg3zkcR5JoVLlkdfIwvCN6tmqQjUhdEWeW6q0bUbzF4yHsurZwv5+78z9vqfqFgP8JLf8DM/t8yzLStiTR3C6RTAezMoRY/1+7Hlh/eRDXECrQ0D2b4TM2+tUSRue72h7cq/bzuITlgmDIs5LiihPMLjhfsSIycLR2emLXP40zrTawq/z+ZkcgCUxJInYJUkKsTo1kAMNSfLFmXuoqdXGTfEmCezVuNS9DVDm3LtcLONfJidKyWHeIMesHcH8+CxSHEUWFwNMxtmVu3JJcqytNW4VC3J0dpokslyW5UL75sqNJfcXz8r+yrUvMVgf5J1xq+hNnJ5jZ3WFrwcNdyY0MFDPT2AhhvLT3399vLn4fPz7ybyEHEo33MMUSDklcdSHBl2YNKRIEnDkEALVeoC9GJIIng9vMriY3CO3xntDzoNmhDB0ptLWDlDODg9nD55PmIm9eGy1G4CpD+ihl3YMeB/yzmrjSlhQbdDDkqmFUiqRRcPyPfx28fkToKs7Mi54YAw9OyifS14pgPu+qtD7caAIRcaGOchm2UylypoK3Sgp0tQiqWSHX4hb+ESuorZFroy28Md4EB4MdyTzRZ53ZIclcdsxiaJmxKt8cu1z99hRHh3kkd7C6la7R5efR1WEsbqjZLUYdK2DjvrAuERGV2EUMKneayL2nB6b3WD4X875Scx34It6xgJvJsm7VOsDGQ0P03+UvetURWUrLtVms9Aev7DdbmX5W488qOLyOlVrzUYvREYur7epalDXyFEnb3GIoyIGuT+XIOS47eM0ej4/t+mDxVFVYRe+e/b6kXaffb6Yq1Qtpi+VlmqxYX0nw1XfqULFTx2xjmMvrm2U1W7V65WcHX3K7x8TYGzQ
+api: eJzdVt9v2zYQ/lcOfGlqyFLarX1QhwFp2qHZujaIE2BDHFS0dLbZUHcqSSUWDP/vw1Fy7fzq9rw8BBbJO9593913XKugF17ll8rUeoFeXSWqQl860wTDpHJ1hjXfoId+H8JSByAG3zbobozHCkqmoA2hg9ajT6c0pQsvFjSusWbXfT/Mbu+wb7D0cFAcb1cmDZbpiVxTgA/O0MI/By1XIlwjNuAxpFN6x+iBOECFFgNGj0gBZpZnHlqq0EERPzK/1C9fvS7SKalEcYNOS1InlcpV41rCkz7nRK3GJVc40XVjUdBYK6tpoXI1WaK1KlFWz9CqXJWtk0/PrStx+IbxuCWzGnsurzFA5lrKqFtV8V8qqzCdTglg/AGeHffRjs+7BnPQTWNNGaPKvnqmZ9uTFTxbT1Xlui+upanKIbgWN9vtZQhNnmWWS22X7EN28yLr+cliXlNSm+TJHKhb7adA3aonF6ItjMeV68ZyLanNVaIcfmvRh7dcdSpfx0/jsFL5XFuPiRrwl7376cgariKq8nNIR+UxmUT5com1lp3QNRIKz75iGVSiGidsBSNk7Nl9PzhjtqiF1bvFejKPQCXAZDuwxgdwOB+q9pZbW8EMwcWSrlK12SQqmCDRqVgLp4LAWZ+w2mxk36FvmHwfycvDwxjQnUujETj0rZXY/wWPp5PeIXup+FpyG/KWrRixSpShL61HadO7GPH1I/Bskh9gt9m53W1q53Qn1wSs/d56348RsCGC3Z6hgAt0D8g45pYC8Bwq44OhMgxlFhlZonDRPaoj/mlmei4Gan5+jI23ugK3ZTBRrw5/engmegQf2CGw25cn0ZWSaW4WrTAht9QYlhwlg32sTR2WKlf3e05aCt0Nul4/RCdydb9RH2B04RGKR0TkF7nl14eNnqZpAQfyE0jXCMaDWRA7rN70NS9iOfgQF1DrEND55+nQzVKGZ7uOfv90dxqac2R5oEHULHLk2MLR6cmDXP40ZGpt4cP5+akcgDk7GI3EbjRKIKJTARNoGI0uyKyg4lobGuIdjeCgwrlubYDiEREtJIfzJbqYNTGcH5/GFkeZJrMOBuM4gEajY22toUUE5Oj0ZDSS5aIoZtovp9RD7if/QbsfE9vG0CJ6E6dn2Fhd4uNBw60JS+i4dXdoYQfFp7//evdl8vn4j/fnBWRQiBAPgRRDEkdtWCKFQUPy0QiICSFwpTs4iCGJ4PnwPIXJ4B5dbbw3TB60QwhdY0ptbQfF4evXh1vP751j58VjrakDx21ALwMcioCrkDVWGypgxpVBD3PHNRSCRBoNizfw++TzJ0CqGjYUPDgMrSMo7kteIYT7tizR+34OS4v0BfMiPUwPZTCZEqmXFClqkVS23W/savjEVHJdoyuNtvCxPwhbw12T+TzLGrbdnF3dOBZFTdktssG1z2jfURYdZLG9patrTfuXRz1vqRVRMtsnwp1aX+9U/v/zQBrkfEe/6GeEeD2I3qW6eSHDYYtJL3xXiYrall+q9XqmPV44u9nI8rcWXafyy6tE3Whn9EyE5PJqk6gl6gpdVMpr7OKw2L2LpEi0beM8uj9B5V3TWxyVJTbhh2ev9tT79PPkXCVqNjxjaq7ExulbGa/6VuUqvhHFOg6+uNa/oVq9kLO9T/n7B4Od6+4=
 sidebar_class_name: "post api-method"
 info_path: docs/reference/api/nyxd-control-api
 custom_edit_url: null
@@ -23,7 +23,7 @@ import Translate from "@docusaurus/Translate";
 <Heading
   as={"h1"}
   className={"openapi__heading"}
-  children={"Remove local image metadata not referenced by any supervised container"}
+  children={"Prune unused images"}
 >
 </Heading>
 
@@ -36,6 +36,8 @@ import Translate from "@docusaurus/Translate";
 </MethodEndpoint>
 
 
+
+Removes images that no supervised container uses.
 
 Uses in-memory supervisor container specs (`ContainerSpec.Image` strings) as the keep set.
 Does not delete content blobs under `blobs/sha256`.
@@ -55,7 +57,7 @@ Does not delete content blobs under `blobs/sha256`.
 
 <RequestSchema
   title={"Body"}
-  body={{"required":false,"content":{"application/json":{"schema":{"type":"object","properties":{"dry_run":{"type":"boolean","description":"If true, only list refs that would be removed."}},"title":"ImagePruneRequest"}}}}}
+  body={{"required":false,"content":{"application/json":{"example":{"dry_run":true},"schema":{"type":"object","properties":{"dry_run":{"type":"boolean","description":"If true, only list refs that would be removed."}},"title":"ImagePruneRequest"}}}}}
 >
   
 </RequestSchema>

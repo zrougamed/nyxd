@@ -322,7 +322,7 @@ const next = [
   {title: 'Compose stacks', body: 'Run multi-service apps from a compose.yaml.', to: '/docs/getting-started/usage#compose-stacks-nyx-compose'},
   {title: 'Build images', body: 'nyx build: Dockerfiles without Docker or BuildKit.', to: '/docs/getting-started/build'},
   {title: 'Rootless', body: 'Run the daemon as your own user.', to: '/docs/operations/rootless'},
-  {title: 'HTTP API', body: 'Everything nyx does, over a Unix socket.', to: '/docs/reference/api-reference'},
+  {title: 'HTTP API', body: 'Everything nyx does, over a Unix socket.', to: '/docs/reference/api'},
 ];
 
 /* ─── Page ──────────────────────────────────────────────────────────────── */

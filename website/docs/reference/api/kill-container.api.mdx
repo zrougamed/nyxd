@@ -1,11 +1,11 @@
 ---
 id: kill-container
-title: "Send a signal to a container (default SIGKILL)"
-description: "Optional JSON body `{'signal':'KILL'}` (or `SIGKILL`). Used by foreground `nyx run` on Ctrl+C."
-sidebar_label: "Send a signal to a container (default SIGKILL)"
+title: "Send a signal"
+description: "Sends a signal to a container, `SIGKILL` by default."
+sidebar_label: "Send a signal"
 hide_title: true
 hide_table_of_contents: true
-api: eJy9Vt9P40YQ/ldG8wSusUN7dw++qhKX0pbCASJBakWiemNPkj3Wu77ddYgV5X+vZm0IEO4e+tA8JJv1/Pxm5htv0IuFw+wOC6O9kJqsw2mMJbnCytpLozHDq3AQCv4cXV3CzJQt5JsJOrnQQk0wm+D52cXFBLc5HBgL+ejsd77IDxO4dVTCrIW5sbSwptEl5Lpdg210DkbD0Fv1wzCZaIzR1GQFezorMcN7qdTwMSiMsRZWVOQ5wOxug1pUhBnKEmOUHGQt/BJjtPS1kZZKzLxtKEZXLKkSmG3QtzVrOG+lXuB2O+2EyflPpmxZYqc7F8pRHEAh7fmZqGslixBe+sUxLJt922b2hQrPwVpOxktyQS4AtR/Da5xHQQ44NXiQfmkaD8aGYwA1h9rSXK7hgJJFAnkAOQ6Pxqc3n/PDBLfhw5m52mjX+f9xMOCfl87OpVIgioJqTwzif851h9odmnsuB5vrc56+xsLcP7MxM0aR0LgNSvs1ir8DHa1FVSu+YhiQk/bSdxdSqZseAOzwePcWBJ9ECX0LYJB5ty/z1IKgjYc5dzDLvh/8tC87amqyK+mMhUaLlZBKzBSF0CryS8NtXRsXGoS7NcN0dZzuJi/dyHKbcuMzgGRXj83eWIUZLr2vszRVphBq2Zl56f/WEeRFYxUcHTVaro+cKe7Jw8/s7Rd4rZ8mSZLDAR+7npMO5EIbS+VHMFq14JcEvQ02AZXwPICHPK88P9wcN7sZOn0sya7ln5VS6rkJheyrpNt1CZy8NQpOrs/20vkstayEgj/G42sWYBKBKGK9KIohAFQyiQiIolst11CaSkjdhxxFcFDSXDTKQ57aRqesGb4Slsg5jfGSbEhcGxgPr0FJ54mrPWuhV04meqKjaCiUknoRMDm5Posivs7zfCbccqI71N3oFfJvuN0vw+o4raVeBGts9IZqJQp6O+iODVrT2BeVYdq9/PuvX/8ZXQ3PT8c5pB3P9oHkfRInjV+S9v1wZ1EE2mgCb0rRwkEICbxtnD9MYNSbJ1tJ56TRDoQl8G0tC6FUC/ngw4fBo+VTa411bLESugVrGk8OGu5IT2uf1kpInfPykORgbk0FOSORBMX8Y7dbSJe1kdo7sOQbqyF/zUVha7imKMi5bm3wlHQNc5wMkgHGqGRBPPrZ05q4Nqr9zdgKLo0uTFWRLaRQcNEJwqPibs5clqa1Ue3c2Kq2hqkuMXaR9qZdqp8bSoOBNEw6D3gl9DPnI9IlCOhGArwBAU8zv2vRfmkevh6DzY6Z/69F3FPtrm48vgGbTU9cd7g67ndG/9IQYxZ4P7DXNMZAUNkdbjYz4ejWqu2Wr782ZFvM7qYxroSVgR+Z4Urp+Lxbvd/E4OCm3zeH8K1Q+0uhW24PoRr+x7FR270ybKfbGJckSrLBe/dg2Pk4GrP6TnFvG27jR42TsD6/Kzt9xv3XV6MxxjjrXzcqU7KOFQ+8RcVDF6QJOYddGe42qIReNGLBsp1N/vwL1qhULQ==
+api: eJzNVlFz2zYM/is4vDTxFMnduj6ou92lWdZmaRtf7NxtF/smWoJtNhSpklRinc//fQdKjl3b7fY4PdgUBYDAB3wAV+jF3GF6j7nRXkhN1uEkwoJcbmXlpdGY4pB04UCAk3MtFHgDAp7lI8iGV++urz58yGDaQEEzUSsfj/VY3wQDQsEfw5tPMDVFA9lqjK2ZMaZjZLUxrjM4MXZr5zSGO0cFm5sZS3Nral1Appsl2FpnYDRceKt+uIjHGiM0FVnBJ10VmOKDVOpi4xxGuDzLTUFDUVaKONIVKqHnHNWClMIIlZiSwhTz2vKrM7XNqXuHs7Nay+WZM/kDeUhsrRPdLIvwE/MujMdjDXD2Hl7wqaT92aipKAVRVUrmwa/kszP6xUaygBe7IMAYh1fv3t8NxrjeyCy8r9IkUSYXamGcTx5fJtsEJU80TTjMscb1JMJKWFGS59RxeFqU7L4sMELJ6auEX2CElr7U0lKBqbc1RejyBZUC0xX6pmIN563Uc1yzTRYm59+aomGJre5MKEdRKBfSnr/tB8p7tAx487INlPEOUeL6yMlm+plyjxFWlpPpJWdqq7rv4UF9tnXJgcOT9AtTezA2LENRZVBZmsklnFA8jyELRdbW7ejy9mN2GuM6PBy3q4x27fk/9vv89/Vh11IpEHlOlSeG+F+Q+HasW0zv0TxwsthcF/NkHwvzsGNjaowioRlLWRzJYPQd6J5TE8iHHLSXvt2QSt12AGCLx6tjELwVBXQFgkHm1aHMMwVBGw8zZjDL/tz/6VB2WFdkH6UzFmotHoVUYqoouFaSXximdWVcKBCu5RT3CLGSxTowggEk+7ihAjM6xX02HdTPnSPIjtD9Fz7t10M2xnGcwQkv25qTDuRcG0vFGzBaNeAXBJ0NNgGl8EzP07hjLBfH7ZZhl0fYsk2l1DMTEtlliVtPaL/WKDgfXB2E81FqWQoF70ejAQtwE4Vej/V6vQgCQAU3UQG93p2WSyhMKaTuXO714KTr4pAd6XgZhzFakA2BawOjiwEo6TxxtvdGQK93IZSSeh4wOR9c9Xq8nWXZVLjFWLeou+F/aLTHmmIl9TxYY6O3VCmR03Gn227QmNp+lRkeO5/++vO3v4c3F9eXowySds50jmRdEOe1X5D2HbnTXg+00QTeFKKBk+ASeFs7fxrDsDNPtpTOSaMdCEvgm0rmQqkGsv7r1/2N5UtrjXVssRS6AWtqTw5qrkhPS59USkid8fCU5GBmTQkZIxEHxexNO1tJF5WR2juw5GurIdvvRWFqujrPybl2bDJL2oJ5GffjPk9CmRNTP30eIgOjmt+NLeGT0bkpS7K5FAo+tIKwUdzyzKVJUhnVzIwtK2u41cXGzpPOtEv0rqEkGEgC05ngpdA7h/O14/nWsV/lq23j/b/fT7oOvE0nszpAtur62T0+vuxGSXcHizAN4yA0tUmEoW+l97haTYWjO6vWa97+UpNtML2fRPgorAxtkxtfIR2vt/P6m9id3HZj6BS+5Wq3KXTDVSNUzW/sGzXtPWM9WUe4IFGQDae3H3avQzuKB0NyHW00zsNU/a7sZGckDG6GI4xw2t1RSlOwjhVPPFzFU+ukCTGHERr22utfLeYs29rk5x/Zj8Ws
 sidebar_class_name: "post api-method"
 info_path: docs/reference/api/nyxd-control-api
 custom_edit_url: null
@@ -23,7 +23,7 @@ import Translate from "@docusaurus/Translate";
 <Heading
   as={"h1"}
   className={"openapi__heading"}
-  children={"Send a signal to a container (default SIGKILL)"}
+  children={"Send a signal"}
 >
 </Heading>
 
@@ -36,6 +36,8 @@ import Translate from "@docusaurus/Translate";
 </MethodEndpoint>
 
 
+
+Sends a signal to a container, `SIGKILL` by default.
 
 Optional JSON body `{"signal":"KILL"}` (or `SIGKILL`). Used by foreground `nyx run` on Ctrl+C.
 
@@ -56,7 +58,7 @@ Optional JSON body `{"signal":"KILL"}` (or `SIGKILL`). Used by foreground `nyx r
 
 <RequestSchema
   title={"Body"}
-  body={{"required":false,"content":{"application/json":{"schema":{"type":"object","properties":{"signal":{"type":"string","description":"Signal name without or with `SIG` prefix (e.g. `KILL`, `SIGTERM`)."}}}}}}}
+  body={{"required":false,"content":{"application/json":{"example":{"signal":"SIGHUP"},"schema":{"type":"object","properties":{"signal":{"type":"string","description":"Signal name without or with `SIG` prefix (e.g. `KILL`, `SIGTERM`)."}}}}}}}
 >
   
 </RequestSchema>

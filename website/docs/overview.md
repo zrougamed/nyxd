@@ -24,7 +24,7 @@ It is designed for operators who want a lightweight runtime stack without Docker
 - Feature matrix (Linux / macOS / Windows, rootful / rootless): [Platform matrix](/docs/getting-started/platform-matrix)
 - CLI and daemon usage: [Usage](/docs/getting-started/usage)
 - Networking model: [Networking](/docs/operations/networking)
-- API contract: [API Reference](/docs/reference/api-reference)
+- API contract: [API Reference](/docs/reference/api)
 
 ## Architecture at a glance
 

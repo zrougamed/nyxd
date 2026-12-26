@@ -1,11 +1,11 @@
 ---
 id: push-image
-title: "Push a local image to its registry"
-description: "Streams `application/x-ndjson` progress using the pull event shape: `begin`, one `blob` per blob"
-sidebar_label: "Push a local image to its registry"
+title: "Push an image"
+description: "Uploads a local image to its registry."
+sidebar_label: "Push an image"
 hide_title: true
 hide_table_of_contents: true
-api: eJztV9tu4zYQ/ZUBnxJDkeLFYgtoiwJJNkXTSxJsskCLJDBpaWxxQ5HqkEqiGv73Yih5YyfaRfvSp/rBlsm5kHM5c7QSQS29yG+ErtUSvbhLRIm+IN0E7azIxVUgVLUHqZrG6ELxcvZ0YMvP3lkJDbkloffQem2XECqEpjUG8AFtAF+pBnOQc1xqKxNwFkHOjZtLaJCAn27tnixUUWGZQ6AWJTxWaKMhwqX2gTpQhlCVHVTKgw77SW9jVjqLMgFZK6sX6INMWM2CjBuw96hDBbLUS97bv7WOQCKRI5nCUcuiYbgQLJwx7tHvui0qZQzaJcLeMSpCAkdwrLwu9t+Dca6Zq+J+I67R39o94wplKudDAtM336WH6WE6TSDPp/vQeoTGKG3hp+vryxSuEKF0hc/6yKd1md5akQjXIMVDnZUiF03rqzMWEIkg/LNFH45d2Yl8Ff9qwlLkHLdEFM4GtIG3tnPFeeI1X1RYK34KXYMiF27+GYsw2O0N3QjCBddAQ3yMoNH3nhZbenxZuxSJwCdVN4aXNiFLh6W0cHUWUNVZ3ammyafpoVgnovVIVtX42tg6EY3y/tFROeZp4ahWgcOxEVqvExF0iN5jfC5bX33sAyTWa94m9I2zvr/Cm8ND/tmt7fMPP19dnAPH+LmQfSx48dV4bmr/2zHddXRhEQZnRlvsS1z2niRoHyv/RSaaSnl8nYt+eSwbtq1ZL/aaSIRqQyUSsWmO/kILzaJGdUgiWo533izFjmIdDIrv0P+LLSPuYkRH6mDN8t5ziY7vlVrN+uWR7d5v4do+0MO+tgGXSCygbYlP41vf0OqbftSj13/hiNJWkWkb3r2NDiIubQnPnTOobNxriXDU/Zgldz9uhXAxc+34QYd0jRTXbkU4P6quqKh0wCK0NB56tIG6xumdSygi1YlE6ID1mF0+V13+O4VHR/faLmelpq8c5GFm0I5nkpwLCz8r9WIx06UfE9qCgsvWmKu2rhV10XIs3dFDbWuc8rAaUOPtGFAcqxJoAy4s8/a1TEQhsC7AwrW2hDgKTBed1RgqF+HcxU5sVKhELrKH6YD+GWOQSIRHekDigbwSLRmRiyqEJs+yL4PlFbZ88giyaMnAwUFr9dOBd8U9BvienfwAL/WzNE0l7PEjMBYz+uildYTle3DWdHEGDjbYBNQqBCS/z+NpfZcIBr+Pz6PodDMFhjnxj4bB9ix4hrDnEbBVHdouXEzhkDDbPZXA2EzOwNHl2auA/KatrpWJY5YFYOEIJhPWm0wSiCEuwVlQMJl8svoJSlfzXO4vPZnAXokL1ZoAMqPWZqwZv1KWkByI6wophs46uD65BKN9QMuUpoNBOb21t3YyOVHGbJjR0eXZZMLLUsq58tWt7fPmr17kbsTt60Q+TLNG22W0xkY/YmNUgeOHhkiGOtfSTm6ZEp3/8fuH2dXFyS+n1xIykLZ7guEgcrjELlvKJxOwTOWCK1UHPenhEebDfgpXg3mkWnuvnfWgCCF0jY4NAfLw3bvDjeVT7lDPFmtlOyDXBvSRK8mATyGLjEnC3JUaPSzI1SA5EmlUlO8hDlW0ZQQyD4ShJbvLVnum6iz4tijQ+55ncZ/1BTNlnsYzUBdo++E6VOalM92Pjmo4d7ZwdY1UaGXg114QNorPnerzLGuc6XgCNOQYr1NHy2ww7TO7bSiLBrIIEYwMtbLbzpmWqB5HIMIEBAc6XrLvsJelv3rmLP/z9v+atw8j5rlqI+PlylgNeH8jHqY8Kfs3rSRyeyZ4EdbzG7FazZXHT2TWa17+s0XqRH5zl4gHRVrNGf5umIdVqEqkOCTusRO5OOnTfnDNZ2Bx08bZ/PI1YJ1sNI6KApvwFdkvFJfh/svsury4uhaJmA+vH7UrI/VXj0xc1aPIRXx7YQv9WwOvrYRRdtlGdih6m/z5G9ErBMw=
+api: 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
 sidebar_class_name: "post api-method"
 info_path: docs/reference/api/nyxd-control-api
 custom_edit_url: null
@@ -23,7 +23,7 @@ import Translate from "@docusaurus/Translate";
 <Heading
   as={"h1"}
   className={"openapi__heading"}
-  children={"Push a local image to its registry"}
+  children={"Push an image"}
 >
 </Heading>
 
@@ -36,6 +36,8 @@ import Translate from "@docusaurus/Translate";
 </MethodEndpoint>
 
 
+
+Uploads a local image to its registry.
 
 Streams `application/x-ndjson` progress using the pull event shape: `begin`, one `blob` per blob
 (`cached: true` when the registry already has it), `blob_done`, `manifest`, then `done` (with `digest`)
@@ -57,7 +59,7 @@ or `error`. Authentication follows the registry challenge (Bearer or Basic); loo
 
 <RequestSchema
   title={"Body"}
-  body={{"required":true,"content":{"application/json":{"schema":{"type":"object","required":["ref"],"properties":{"ref":{"type":"string","example":"registry.example.com/team/myapp:1.0"},"username":{"type":"string"},"password":{"type":"string","format":"password"}},"title":"ImagePushRequest"}}}}}
+  body={{"required":true,"content":{"application/json":{"example":{"ref":"registry.example.com/team/web:1.0"},"schema":{"type":"object","required":["ref"],"properties":{"ref":{"type":"string","example":"registry.example.com/team/myapp:1.0"},"username":{"type":"string"},"password":{"type":"string","format":"password"}},"title":"ImagePushRequest"}}}}}
 >
   
 </RequestSchema>
