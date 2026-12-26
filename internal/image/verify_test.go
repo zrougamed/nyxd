@@ -3,6 +3,7 @@ package image
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"strings"
@@ -153,6 +154,45 @@ func TestDiffIDRecord(t *testing.T) {
 	}
 	if _, err := os.Stat(record); !os.IsNotExist(err) {
 		t.Errorf("record left after the blob was pruned: %v", err)
+	}
+}
+
+func TestLocalImagesCannotTakeADigestName(t *testing.T) {
+	s := newStore(t)
+	seedImage(t, s, "app:1")
+	pin := "sha256:" + strings.Repeat("b", 64)
+	for _, dst := range []string{"team/app@" + pin, "team/app:1@" + pin} {
+		if err := s.Tag("app:1", dst); !errors.Is(err, ErrDigestRef) {
+			t.Errorf("tag %s: %v", dst, err)
+		}
+	}
+
+	m, _, _ := s.LoadImageMeta("app:1")
+	man := jsonOf(t, m)
+	blobs := []tarFile{blobFile(man)}
+	for _, d := range []string{m.Config.Digest, m.Layers[0].Digest} {
+		b, err := os.ReadFile(s.BlobPath(d))
+		if err != nil {
+			t.Fatal(err)
+		}
+		blobs = append(blobs, blobFile(b))
+	}
+	unnamed := "nyx-load:" + shortID(m.Config.Digest)
+	for _, c := range []struct{ name, want string }{
+		{"team/app@" + pin, unnamed},
+		{"team/app@" + sha(man), "team/app@" + sha(man)}, // it is that manifest
+	} {
+		idx := jsonOf(t, oci.Index{SchemaVersion: 2, Manifests: []oci.Descriptor{{MediaType: oci.MediaTypeImageManifest,
+			Digest: sha(man), Size: int64(len(man)), Annotations: map[string]string{annotationContainerdRef: c.name}}}})
+		refs, err := newStore(t).Load(mkTar(append([]tarFile{{name: "index.json", data: idx}}, blobs...)...))
+		if err != nil || len(refs) != 1 || refs[0] != c.want {
+			t.Errorf("oci %s: %v %v", c.name, refs, err)
+		}
+	}
+	docker, _ := json.Marshal([]dockerArchiveEntry{{Config: blobs[1].name, RepoTags: []string{"team/app@" + pin}, Layers: []string{blobs[2].name}}})
+	refs, err := newStore(t).Load(mkTar(append([]tarFile{{name: "manifest.json", data: docker}}, blobs...)...))
+	if err != nil || len(refs) != 1 || refs[0] != unnamed {
+		t.Errorf("docker: %v %v", refs, err)
 	}
 }
 

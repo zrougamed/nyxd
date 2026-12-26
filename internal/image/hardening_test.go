@@ -392,7 +392,14 @@ func TestRegistryHostSpellings(t *testing.T) {
 func TestTagAndDigestReference(t *testing.T) {
 	s := newStore(t)
 	digest := "sha256:" + strings.Repeat("ab", 32)
-	storeTestImage(t, s, "app:1@"+digest)
+	storeTestImage(t, s, "local:1")
+	m, cfg, err := s.LoadImageMeta("local:1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.writeImageMeta("app:1@"+digest, m, cfg); err != nil {
+		t.Fatal(err)
+	}
 	for _, ref := range []string{"app@" + digest, "app:other@" + digest, "docker.io/library/app:1@" + digest} {
 		if _, _, err := s.LoadImageMeta(ref); err != nil {
 			t.Errorf("%s: %v", ref, err)

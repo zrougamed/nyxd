@@ -390,6 +390,9 @@ func TestControlImages(t *testing.T) {
 	if code, _ := d.Do(t, "POST", "/v1/images/tag", map[string]any{"source": "nope:1", "target": "x:1"}); code != 404 {
 		t.Errorf("tag unknown: %d", code)
 	}
+	if code, out := d.Do(t, "POST", "/v1/images/tag", map[string]any{"source": "test/app:1", "target": "x@sha256:" + strings.Repeat("a", 64)}); code != 400 {
+		t.Errorf("tag with a digest: %d %v", code, out)
+	}
 	if code, _ := raw(t, d, "POST", "/v1/images/tag", "", strings.NewReader("{")); code != 400 {
 		t.Errorf("tag bad json: %d", code)
 	}

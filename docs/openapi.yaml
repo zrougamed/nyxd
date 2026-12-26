@@ -994,7 +994,7 @@ paths:
         "200":
           description: Tagged
         "400":
-          description: Missing source or target
+          description: Missing source or target, or a target with a digest
         "404":
           description: Source image not found
 
