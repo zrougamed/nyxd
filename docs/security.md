@@ -45,7 +45,8 @@ workload and the host.
 
 ## Image supply chain
 
-- Pulls verify **SHA-256 digests** of blobs against the manifest.
+- Pulls verify **SHA-256 digests** of blobs against the manifest, and the layers against the
+  image config, so an image ID stands for the content.
 - Use private registries and short-lived credentials; prefer digests over mutable tags in production compose files.
 - **Image signatures are checked only with a policy** (below): without `-image-policy`, images are
   digest-checked but not signature-checked. Keyless (Fulcio / Rekor) signatures are not supported.

@@ -3,6 +3,7 @@ package image
 import (
 	"archive/tar"
 	"bufio"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -357,6 +358,9 @@ func (a *archiveReader) importImage(m *oci.Manifest) (*oci.ImageConfig, error) {
 	if err := json.Unmarshal(data, &cfg); err != nil {
 		return nil, fmt.Errorf("load: config: %w", err)
 	}
+	if err := a.s.verifyLayers(context.Background(), m, &cfg); err != nil {
+		return nil, fmt.Errorf("load: %w", err)
+	}
 	return &cfg, nil
 }
 
@@ -393,6 +397,9 @@ func (a *archiveReader) loadDocker() ([]string, error) {
 		var cfg oci.ImageConfig
 		if err := json.Unmarshal(cfgData, &cfg); err != nil {
 			return nil, fmt.Errorf("load: config: %w", err)
+		}
+		if err := a.s.verifyLayers(context.Background(), m, &cfg); err != nil {
+			return nil, fmt.Errorf("load: %w", err)
 		}
 		tags := e.RepoTags
 		if len(tags) == 0 {

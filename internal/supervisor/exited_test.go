@@ -128,7 +128,7 @@ func TestRefreshImagePolicy(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := &oci.Manifest{SchemaVersion: 2, Layers: []oci.Descriptor{{Digest: layer}}}
-	if err := store.SaveImage("app:1", m, &oci.ImageConfig{}); err != nil {
+	if err := store.SaveImage("app:1", m, &oci.ImageConfig{RootFS: oci.RootFS{DiffIDs: []string{layer}}}); err != nil {
 		t.Fatal(err)
 	}
 	s := &Supervisor{log: quiet, imgStore: store}

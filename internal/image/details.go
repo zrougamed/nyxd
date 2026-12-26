@@ -1,6 +1,9 @@
 package image
 
-import "strings"
+import (
+	"context"
+	"strings"
+)
 
 // Details describe a stored image.
 type Details struct {
@@ -10,8 +13,8 @@ type Details struct {
 	// Tag is empty for an image pulled by digest.
 	Repository string `json:"repository"`
 	Tag        string `json:"tag,omitempty"`
-	// Digest is what the registry served at the last pull; empty for images
-	// that were built or loaded.
+	// Digest is what the registry served for this image; empty for images
+	// that were built, loaded or tagged.
 	Digest string `json:"digest,omitempty"`
 	// Size is the compressed size of the layers and the config.
 	Size int64  `json:"size"`
@@ -19,17 +22,22 @@ type Details struct {
 }
 
 // ListDetails describes every image in the store, sorted by reference.
-// Images whose metadata cannot be read are left out.
-func (s *Store) ListDetails() ([]Details, error) {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
+// Images whose metadata cannot be read, or whose layers are not the ones
+// their ID stands for, are left out.
+func (s *Store) ListDetails(ctx context.Context) ([]Details, error) {
 	imgs, err := s.storedImages()
 	if err != nil {
 		return nil, err
 	}
 	out := make([]Details, 0, len(imgs))
 	for _, im := range imgs {
-		m, cfg, err := s.loadImageMetaUnlocked(im.ref)
+		m, cfg, err := s.LoadImageMeta(im.ref)
+		if err == nil {
+			err = s.verifyLayers(ctx, m, cfg)
+		}
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
 		if err != nil {
 			continue
 		}
@@ -38,7 +46,7 @@ func (s *Store) ListDetails() ([]Details, error) {
 			reg = "docker.io"
 		}
 		d := Details{Ref: im.ref, ID: m.Config.Digest, Repository: reg + "/" + repo, Tag: tag,
-			Digest: s.SourceDigest(im.ref), Size: m.Config.Size, User: cfg.Config.User}
+			Digest: s.contentDigest(im.ref, m), Size: m.Config.Size, User: cfg.Config.User}
 		if strings.Contains(im.ref, "@") {
 			d.Tag, d.Digest = "", tag
 		}

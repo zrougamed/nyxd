@@ -16,11 +16,24 @@ import (
 // of the manifest or index its tag pointed to at pull time.
 const sourceDigestFile = "source-digest"
 
-func (s *Store) writeSourceDigest(ref, digest string) {
+// The file's second line is the sum of the stored manifest it belongs to.
+func (s *Store) writeSourceDigest(ref, digest string, m *oci.Manifest) {
 	if digest == "" {
 		return
 	}
-	_ = os.WriteFile(filepath.Join(s.imageDir(ref), sourceDigestFile), []byte(digest+"\n"), 0o600)
+	_ = os.WriteFile(filepath.Join(s.imageDir(ref), sourceDigestFile), []byte(digest+"\n"+manifestSum(manifestJSON(m))+"\n"), 0o600)
+}
+
+// contentDigest is ref's registry digest if the stored image is still the one
+// that was pulled. SourceDigest also answers after another image took the
+// name (nyx tag, nyx load, an update that was rolled back).
+func (s *Store) contentDigest(ref string, m *oci.Manifest) string {
+	b, _ := os.ReadFile(filepath.Join(s.imageDir(ref), sourceDigestFile))
+	digest, sum, _ := strings.Cut(string(b), "\n")
+	if strings.TrimSpace(sum) != manifestSum(manifestJSON(m)) {
+		return ""
+	}
+	return digest
 }
 
 // SourceDigest is the registry digest ref's tag had when it was last
@@ -31,7 +44,8 @@ func (s *Store) SourceDigest(ref string) string {
 	if err != nil {
 		return ""
 	}
-	return strings.TrimSpace(string(b))
+	digest, _, _ := strings.Cut(string(b), "\n")
+	return strings.TrimSpace(digest)
 }
 
 // RemoteDigest asks the registry (its mirrors first) which digest ref's

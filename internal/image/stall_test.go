@@ -163,11 +163,14 @@ func TestDamagedBlobIsRefetched(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := &oci.Manifest{Config: oci.Descriptor{Digest: cfgDigest, Size: 2}, Layers: []oci.Descriptor{desc}}
-	if err := s.writeImageMeta("damaged:1", m, &oci.ImageConfig{}); err != nil {
+	if err := s.writeImageMeta("damaged:1", m, &oci.ImageConfig{RootFS: oci.RootFS{DiffIDs: []string{digest}}}); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, _, err := s.ResolvePulledImage("damaged:1"); err == nil || !strings.Contains(err.Error(), "damaged layer blob") {
 		t.Fatalf("resolve damaged: %v", err)
+	}
+	if _, err := s.ListDetails(t.Context()); err != nil { // must not record the damaged content
+		t.Fatal(err)
 	}
 	c := &registryClient{s: newSession(newPullHTTPClient(), strings.TrimPrefix(srv.URL, "http://"), "app", nil, "pull")}
 	if err := s.fetchBlobToDisk(context.Background(), c, desc, nil); err != nil {

@@ -92,7 +92,8 @@ An archive is untrusted input:
 
 - it is unpacked with the same rules as image layers (no path escapes, no device nodes),
 - files are read through `os.Root`, so a symlink in the archive cannot make nyxd read a host file,
-- **every blob is checked against its sha256 digest**; a modified archive is rejected with `digest mismatch`.
+- **every blob is checked against its sha256 digest**; a modified archive is rejected with `digest mismatch`,
+- the layers must be the ones the image config names (`diff_ids`), so an archive cannot reuse another image's ID.
 
 ## API
 

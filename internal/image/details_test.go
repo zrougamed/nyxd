@@ -15,7 +15,7 @@ func TestListDetails(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, err := s.ListDetails(); err != nil || len(got) != 0 {
+	if got, err := s.ListDetails(t.Context()); err != nil || len(got) != 0 {
 		t.Fatalf("empty store: %v %v", got, err)
 	}
 	blob := func(n int) oci.Descriptor {
@@ -28,17 +28,17 @@ func TestListDetails(t *testing.T) {
 	config := blob(10)
 	id, pinned := config.Digest, "sha256:"+strings.Repeat("b", 64)
 	m := &oci.Manifest{SchemaVersion: 2, Config: config, Layers: []oci.Descriptor{blob(100), blob(1000)}}
-	cfg := &oci.ImageConfig{Config: oci.ContainerConfig{User: "1000:1000"}}
+	cfg := &oci.ImageConfig{RootFS: oci.RootFS{DiffIDs: []string{m.Layers[0].Digest, m.Layers[1].Digest}}, Config: oci.ContainerConfig{User: "1000:1000"}}
 	for _, ref := range []string{"busybox", "localhost:5000/team/app:v1", "ghcr.io/x/y@" + pinned, "broken:1"} {
-		if err := s.SaveImage(ref, m, cfg); err != nil {
+		if err := s.writeImageMeta(ref, m, cfg); err != nil {
 			t.Fatal(err)
 		}
 	}
-	s.writeSourceDigest("busybox", pinned)
+	s.writeSourceDigest("busybox", pinned, m)
 	if err := os.WriteFile(filepath.Join(s.imageDir("broken:1"), "config.json"), []byte("{"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	got, err := s.ListDetails()
+	got, err := s.ListDetails(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}

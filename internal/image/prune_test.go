@@ -17,7 +17,7 @@ func storeTestImage(t *testing.T, s *Store, ref string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg := &oci.ImageConfig{OS: "linux", Architecture: "amd64"}
+	cfg := &oci.ImageConfig{OS: "linux", Architecture: "amd64", RootFS: oci.RootFS{Type: "layers", DiffIDs: []string{layer}}}
 	cd, cdata, err := ConfigDigest(cfg)
 	if err != nil {
 		t.Fatal(err)
