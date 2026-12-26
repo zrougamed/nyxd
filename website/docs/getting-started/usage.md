@@ -245,7 +245,7 @@ NYXD_OPTS="... -registry-mirror-only"   # air-gapped: never contact the registry
   `-registry-mirror-only`). A mirror URL may carry a path prefix for proxy projects
   (`https://harbor.lan/dockerhub`).
 - Image names do not change: `alpine:3.20` stays `docker.io/library/alpine:3.20`.
-- Every layer is checked against its digest and a pinned reference (`image@sha256:...`) against the
+- Every layer is checked against its digest and a pinned reference (`image@sha256:...` or `image:tag@sha256:...`, where the digest decides) against the
   manifest's, so a mirror cannot swap content; a mirror serving something else is skipped.
 - A mirror that needs a login uses your `nyx login` (or docker/podman login) for the mirror's host,
   sent by `nyx` with the pull; the registry's own credentials never go to the mirror.

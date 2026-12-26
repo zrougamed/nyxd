@@ -35,6 +35,10 @@ func TestParseRef(t *testing.T) {
 			input:   "ubuntu@sha256:abc123",
 			wantReg: "registry-1.docker.io", wantRepo: "library/ubuntu", wantDig: "sha256:abc123",
 		},
+		{
+			input:   "localhost:5000/ns/app:v1@sha256:abc123",
+			wantReg: "localhost:5000", wantRepo: "ns/app", wantDig: "sha256:abc123",
+		},
 	}
 
 	for _, tc := range cases {
