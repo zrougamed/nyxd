@@ -149,6 +149,12 @@ major distribution.
 - [ ] **API examples** — small Go, Python and curl clients kept in sync with the OpenAPI file.
 - [ ] **Web UI** for containers, stacks, logs and metrics.
 
+## Kubernetes
+
+- [~] **CRI server** — `nyxd-cri`, a separate module in [`cri/`](../cri/README.md): image service,
+      version and status. The node reports not ready.
+- [ ] **Pods** — sandboxes, CNI, containers, CRI logs, exec / attach / port-forward, stats.
+
 ## macOS and Windows
 
 - [x] **Windows** — `nyx.exe` (x64, arm64) with `nyx machine` on WSL 2: release-matching distro

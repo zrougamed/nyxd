@@ -96,6 +96,21 @@ jobs:
           repo-checkout: false
           go-package: ./...
 
+      # nyxd-cri is a module of its own, so gRPC stays out of nyxd's go.mod.
+      - name: nyxd-cri tests and build
+        run: make test-cri build-cri
+
+      - name: govulncheck (nyxd-cri)
+        uses: golang/govulncheck-action@032d45514ae346b1db93c04b0c90b841c370344f # v1.1.0
+        with:
+          go-version-input: ""
+          go-version-file: cri/go.mod
+          cache: false
+          check-latest: false
+          repo-checkout: false
+          work-dir: cri
+          go-package: ./...
+
       - name: Trivy filesystem scan
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:

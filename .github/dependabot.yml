@@ -8,6 +8,14 @@ updates:
       go-deps:
         patterns: ["*"]
 
+  - package-ecosystem: gomod
+    directory: /cri
+    schedule:
+      interval: weekly
+    groups:
+      cri-deps:
+        patterns: ["*"]
+
   - package-ecosystem: github-actions
     directory: /
     schedule:
