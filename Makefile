@@ -13,7 +13,7 @@ LDFLAGS  := -w -s \
 
 .DEFAULT_GOAL := help
 
-.PHONY: help all build build-nyx build-windows wsl-rootfs vm-image test-vm snapshot lint vet test test-overlay test-rootless test-build test-transfer test-wsl test-repos test-stress coverage clean install install-usr scan scan-trivy scan-grype
+.PHONY: help all build build-nyx build-cri test-cri build-windows wsl-rootfs vm-image test-vm snapshot lint vet test test-overlay test-rootless test-build test-transfer test-wsl test-repos test-stress coverage clean install install-usr scan scan-trivy scan-grype
 
 BINDIR ?= /usr/local/bin
 
@@ -27,6 +27,14 @@ build: ## Build the nyxd daemon
 
 build-nyx: ## Build the nyx CLI
 	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o bin/$(NYX) $(NYX_PKG)
+
+# The Kubernetes CRI server is a separate module (cri/), so its gRPC
+# dependencies stay out of nyxd's go.mod.
+build-cri: ## Build nyxd-cri (Kubernetes CRI server)
+	cd cri && CGO_ENABLED=0 go build -trimpath -ldflags "-w -s -X main.version=$(VERSION)" -o ../bin/nyxd-cri ./cmd/nyxd-cri
+
+test-cri: ## Vet and test nyxd-cri with the race detector
+	cd cri && go vet ./... && go test -race -count=1 ./...
 
 # Static Linux binary (fully linked; useful for minimal rootfs)
 build-static: ## Build a fully static linux/amd64 nyxd
