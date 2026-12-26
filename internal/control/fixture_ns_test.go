@@ -317,13 +317,16 @@ func TestControlRunReadOnlyTmpfs(t *testing.T) {
 		return
 	}
 	d := start(t)
-	// touch writes the tmpfs file first, then fails on the read-only root; the
-	// container exits while starting, so the error carries its output.
-	body := map[string]any{"id": "ro", "image": "test/app:1", "args": []string{"touch", "/scratch/ok", "/denied"},
-		"restart": "no", "read_only": true, "tmpfs": []string{"/scratch:size=1m"}, "memory": "64m", "pids_limit": 50}
-	code, out := d.Do(t, "POST", "/v1/containers/run", body)
-	if code != 400 || !strings.Contains(out, "/denied: read-only file system") || strings.Contains(out, "/scratch") {
-		t.Fatalf("read-only run: %d %s", code, out)
+	// The shell outlives the failed touch, so the result does not depend on
+	// whether the container exits before or after it is seen running.
+	run(t, d, map[string]any{"id": "ro", "args": []string{"/bin/sh", "-c", "touch /scratch/ok && echo scratch-ok; touch /denied; sleep 60"},
+		"restart": "no", "read_only": true, "tmpfs": []string{"/scratch:size=1m"}, "memory": "64m", "pids_limit": 50})
+	waitLog(t, d, "ro", "scratch-ok")
+	waitLog(t, d, "ro", "/denied: read-only file system")
+	// A command that cannot be executed fails the run itself, with the reason.
+	if code, out := d.Do(t, "POST", "/v1/containers/run", map[string]any{"id": "noexec", "image": "test/app:1", "args": []string{"/no/such"},
+		"restart": "no", "read_only": true}); code != 400 || !strings.Contains(out, "exited while starting") || !strings.Contains(out, "/no/such") {
+		t.Errorf("missing command: %d %s", code, out)
 	}
 	// Without read_only the same command succeeds.
 	run(t, d, map[string]any{"id": "rw", "args": []string{"touch", "/scratch/ok", "/allowed"}, "restart": "no",
