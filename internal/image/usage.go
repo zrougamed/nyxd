@@ -154,6 +154,7 @@ func (s *Store) PruneUnreferencedBlobsOlderThan(age time.Duration, dryRun bool) 
 			if err := os.Remove(filepath.Join(blobDir, name)); err != nil && !os.IsNotExist(err) {
 				return removed, freed, err
 			}
+			_ = os.Remove(s.diffIDPath("sha256:" + name))
 		}
 		removed++
 		freed += fi.Size()

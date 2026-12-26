@@ -380,13 +380,13 @@ func (bd *build) baseState(ctx context.Context, ref string) (*stageState, error)
 	}
 
 	store := bd.b.cfg.Store
-	m, cfg, err := store.LoadImageMeta(ref)
+	m, cfg, _, err := store.ResolvePulledImage(ref)
 	if err != nil {
 		fmt.Fprintf(bd.out, "pulling %s\n", ref)
 		if _, err := store.PullWithProgress(ctx, ref, bd.opts.Auth.For(ref), nil); err != nil {
 			return nil, fmt.Errorf("pull: %s", image.HumanizePullError(err))
 		}
-		if m, cfg, err = store.LoadImageMeta(ref); err != nil {
+		if m, cfg, _, err = store.ResolvePulledImage(ref); err != nil {
 			return nil, err
 		}
 	}

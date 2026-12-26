@@ -260,12 +260,16 @@ func (s *Store) pullFrom(ctx context.Context, client *registryClient, ref, tag s
 		return nil, fmt.Errorf("pull layers: %w", err)
 	}
 
+	if err := s.verifyLayers(ctx, manifest, &imgCfg); err != nil {
+		return nil, fmt.Errorf("verify %s: %w", ref, err)
+	}
+
 	emit(PullEvent{Phase: "meta", Ref: ref, Message: "writing image metadata"})
 
 	if err := s.writeImageMeta(ref, manifest, &imgCfg); err != nil {
 		return nil, fmt.Errorf("write image meta: %w", err)
 	}
-	s.writeSourceDigest(ref, client.topDigest)
+	s.writeSourceDigest(ref, client.topDigest, manifest)
 	if r := s.policy.rule(ref); r != nil && r.signed {
 		s.markVerified(ref, manifest)
 	}
@@ -337,7 +341,8 @@ func (s *Store) loadImageMetaUnlocked(ref string) (*oci.Manifest, *oci.ImageConf
 }
 
 // ResolvePulledImage returns manifest, config, and on-disk blob paths (base layer first)
-// for an image already present in the store (pull first).
+// for an image already present in the store (pull first). It fails for an image whose
+// layers are not the ones its config names.
 func (s *Store) ResolvePulledImage(ref string) (*oci.Manifest, *oci.ImageConfig, []string, error) {
 	m, cfg, err := s.LoadImageMeta(ref)
 	if err != nil {
@@ -355,6 +360,10 @@ func (s *Store) ResolvePulledImage(ref string) (*oci.Manifest, *oci.ImageConfig,
 			return nil, nil, nil, fmt.Errorf("damaged layer blob %s: %d bytes, manifest says %d", d.Digest, st.Size(), d.Size)
 		}
 		paths = append(paths, p)
+	}
+	// Images stored by nyxd 1.4 and older were not checked when they came in.
+	if err := s.verifyLayers(context.Background(), m, cfg); err != nil {
+		return nil, nil, nil, fmt.Errorf("image %s: %w", ref, err)
 	}
 	return m, cfg, paths, nil
 }
@@ -458,6 +467,7 @@ func (s *Store) PruneUnreferencedBlobs() (int, error) {
 		if err := os.Remove(filepath.Join(blobDir, name)); err != nil && !os.IsNotExist(err) {
 			return removed, fmt.Errorf("remove blob %s: %w", name, err)
 		}
+		_ = os.Remove(s.diffIDPath(d))
 		removed++
 	}
 	return removed, nil
@@ -528,7 +538,9 @@ func (s *Store) pullLayers(ctx context.Context, client *registryClient, layers [
 
 	var wg sync.WaitGroup
 	for i, layer := range layers {
-		cached := s.HasBlob(layer.Digest)
+		// A damaged blob (wrong size) is fetched again, as in fetchBlobToDisk.
+		st, err := os.Stat(s.BlobPath(layer.Digest))
+		cached := err == nil && (layer.Size <= 0 || st.Size() == layer.Size)
 		emit(PullEvent{
 			Phase:  "layer",
 			Index:  i,

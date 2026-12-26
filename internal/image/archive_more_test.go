@@ -123,7 +123,7 @@ func TestLoadDockerVariants(t *testing.T) {
 	zw := gzip.NewWriter(&gz)
 	zw.Write(layer.Bytes()) //nolint:errcheck
 	zw.Close()
-	cfg, _ := json.Marshal(oci.ImageConfig{OS: "linux", Architecture: "amd64"})
+	cfg, _ := json.Marshal(oci.ImageConfig{OS: "linux", Architecture: "amd64", RootFS: oci.RootFS{DiffIDs: []string{sha(layer.Bytes())}}})
 	entry := func(tags []string, layers ...string) []byte {
 		b, _ := json.Marshal([]dockerArchiveEntry{{Config: "c.json", RepoTags: tags, Layers: layers}})
 		return b

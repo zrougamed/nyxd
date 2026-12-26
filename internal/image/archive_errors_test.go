@@ -4,8 +4,11 @@ import (
 	"archive/tar"
 	"bytes"
 	"compress/gzip"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"io"
 	"os"
 	"runtime"
 	"strings"
@@ -41,21 +44,23 @@ func jsonOf(t *testing.T, v any) []byte {
 	return b
 }
 
-func gzipLayer(t *testing.T) []byte {
+// gzipLayer returns a layer and the digest of its uncompressed content.
+func gzipLayer(t *testing.T) ([]byte, string) {
 	t.Helper()
 	var buf bytes.Buffer
 	gz := gzip.NewWriter(&buf)
-	tw := tar.NewWriter(gz)
+	diff := sha256.New()
+	tw := tar.NewWriter(io.MultiWriter(gz, diff))
 	tw.WriteHeader(&tar.Header{Name: "f", Mode: 0o644, Size: 1, Typeflag: tar.TypeReg}) //nolint:errcheck
 	tw.Write([]byte("x"))                                                               //nolint:errcheck
 	tw.Close()
 	gz.Close()
-	return buf.Bytes()
+	return buf.Bytes(), "sha256:" + hex.EncodeToString(diff.Sum(nil))
 }
 
 func TestLoadOCIArchiveErrors(t *testing.T) {
-	layer := gzipLayer(t)
-	cfg := jsonOf(t, oci.ImageConfig{OS: "linux", Architecture: runtime.GOARCH, RootFS: oci.RootFS{Type: "layers", DiffIDs: []string{"sha256:x"}}})
+	layer, diffID := gzipLayer(t)
+	cfg := jsonOf(t, oci.ImageConfig{OS: "linux", Architecture: runtime.GOARCH, RootFS: oci.RootFS{Type: "layers", DiffIDs: []string{diffID}}})
 	// No mediaType in the manifest: the descriptor's is used.
 	man := jsonOf(t, oci.Manifest{SchemaVersion: 2,
 		Config: oci.Descriptor{MediaType: oci.MediaTypeImageConfig, Digest: sha(cfg), Size: int64(len(cfg))},
@@ -126,8 +131,8 @@ func TestLoadOCIArchiveErrors(t *testing.T) {
 }
 
 func TestLoadDockerArchiveErrors(t *testing.T) {
-	layer := gzipLayer(t)
-	cfg := jsonOf(t, oci.ImageConfig{OS: "linux", Architecture: "amd64"})
+	layer, diffID := gzipLayer(t)
+	cfg := jsonOf(t, oci.ImageConfig{OS: "linux", Architecture: "amd64", RootFS: oci.RootFS{DiffIDs: []string{diffID}}})
 	entry := func(e dockerArchiveEntry) tarFile {
 		return tarFile{name: "manifest.json", data: jsonOf(t, []dockerArchiveEntry{e})}
 	}

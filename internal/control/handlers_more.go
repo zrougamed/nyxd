@@ -197,7 +197,7 @@ func (s *Server) handleImagesList(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.URL.Query().Get("details") == "1" {
-		details, err := s.store.ListDetails()
+		details, err := s.store.ListDetails(r.Context())
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return

@@ -119,7 +119,8 @@ func seedImage(t *testing.T, s *Store, ref string) string {
 	t.Helper()
 	var buf bytes.Buffer
 	gz := gzip.NewWriter(&buf)
-	tw := tar.NewWriter(gz)
+	diff := sha256.New()
+	tw := tar.NewWriter(io.MultiWriter(gz, diff))
 	tw.WriteHeader(&tar.Header{Name: "hello.txt", Mode: 0o644, Size: 2, Typeflag: tar.TypeReg})
 	tw.Write([]byte("hi"))
 	tw.Close()
@@ -128,7 +129,7 @@ func seedImage(t *testing.T, s *Store, ref string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg := &oci.ImageConfig{OS: "linux", Architecture: "amd64", RootFS: oci.RootFS{Type: "layers", DiffIDs: []string{"sha256:x"}}}
+	cfg := &oci.ImageConfig{OS: "linux", Architecture: "amd64", RootFS: oci.RootFS{Type: "layers", DiffIDs: []string{"sha256:" + hex.EncodeToString(diff.Sum(nil))}}}
 	cfgDigest, data, _ := ConfigDigest(cfg)
 	if _, err := s.PutBlob(data); err != nil {
 		t.Fatal(err)
