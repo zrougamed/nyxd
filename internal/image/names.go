@@ -64,9 +64,13 @@ func validateRef(ref string) error {
 			return bad("repository", repo)
 		}
 	}
-	if strings.Contains(ref, "@") {
+	if name, _, pinned := strings.Cut(ref, "@"); pinned {
 		if !validDigest(tag) {
 			return bad("digest", tag)
+		}
+		// Unused, but part of the reference that is stored and shown.
+		if _, _, unused := parseRef(name); !validNamePart(unused) {
+			return bad("tag", unused)
 		}
 	} else if !validNamePart(tag) {
 		return bad("tag", tag)

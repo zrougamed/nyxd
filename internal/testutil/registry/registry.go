@@ -4,7 +4,9 @@
 package registry
 
 import (
+	"crypto/sha256"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -44,13 +46,11 @@ func (r *Registry) serve(w http.ResponseWriter, req *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	case strings.Contains(p, "/manifests/"):
 		name, ref, _ := strings.Cut(p, "/manifests/")
-		m, _, err := r.Store.LoadImageMeta(name + ":" + ref)
-		if err != nil {
+		b := r.manifest(name, ref)
+		if b == nil {
 			http.Error(w, `{"errors":[{"code":"MANIFEST_UNKNOWN"}]}`, http.StatusNotFound)
 			return
 		}
-		m.MediaType = oci.MediaTypeImageManifest
-		b, _ := json.Marshal(m)
 		w.Header().Set("Content-Type", oci.MediaTypeImageManifest)
 		if req.Method != http.MethodHead {
 			_, _ = w.Write(b)
@@ -68,4 +68,30 @@ func (r *Registry) serve(w http.ResponseWriter, req *http.Request) {
 	default:
 		http.NotFound(w, req)
 	}
+}
+
+// manifest returns the manifest of name by tag or digest, nil if unknown.
+func (r *Registry) manifest(name, ref string) []byte {
+	encode := func(stored string) []byte {
+		m, _, err := r.Store.LoadImageMeta(stored)
+		if err != nil {
+			return nil
+		}
+		m.MediaType = oci.MediaTypeImageManifest
+		b, _ := json.Marshal(m)
+		return b
+	}
+	if !strings.HasPrefix(ref, "sha256:") {
+		return encode(name + ":" + ref)
+	}
+	refs, _ := r.Store.ListImageRefs()
+	for _, stored := range refs {
+		if !strings.HasPrefix(stored, name+":") {
+			continue
+		}
+		if b := encode(stored); fmt.Sprintf("sha256:%x", sha256.Sum256(b)) == ref {
+			return b
+		}
+	}
+	return nil
 }

@@ -355,13 +355,14 @@ func TestSimilarRepositoriesAreSeparate(t *testing.T) {
 func TestValidateRef(t *testing.T) {
 	pinned := "@sha256:" + strings.Repeat("ab", 32)
 	for _, ref := range []string{"alpine", "alpine:3.20", "a/b/c:v1.2-x_y", "localhost:5000/a", "[::1]:5000/a:1", "ghcr.io/o/a" + pinned,
+		"alpine:3.20" + pinned, "localhost:5000/a:1" + pinned,
 		"nyx-rollback/Web_1:previous", "nyx-rollback/caf\u00e9:previous"} {
 		if err := validateRef(ref); err != nil {
 			t.Errorf("%s: %v", ref, err)
 		}
 	}
 	for _, ref := range []string{"", ":", "a:", "a//b", "/a", "a/", "a/..", "../a", "ghcr.io/", "ghcr.io/a/../b", "a b", "a%2fb", "a#b", "a?b",
-		"a\\b", "a\nb", "a:b c", "a@sha256:abc", "a@", "u@evil.example/a", "..:1/a", "gh{cr.io/a", "alpine:3.20" + pinned} {
+		"a\\b", "a\nb", "a:b c", "a@sha256:abc", "a@", "u@evil.example/a", "..:1/a", "gh{cr.io/a", "a:" + pinned, "a:.." + pinned, "a:b c" + pinned, "a:1:2" + pinned, "a:1" + pinned + pinned} {
 		if err := validateRef(ref); err == nil {
 			t.Errorf("%q accepted", ref)
 		}
@@ -384,5 +385,23 @@ func TestRegistryHostSpellings(t *testing.T) {
 	// Credentials saved for one spelling serve the others.
 	if (AuthMap{"ghcr.io": {Username: "u"}}).For("GHCR.io:443/o/a:1") == nil {
 		t.Error("credentials not found")
+	}
+}
+
+// name:tag@digest is the image name@digest, whatever the tag says.
+func TestTagAndDigestReference(t *testing.T) {
+	s := newStore(t)
+	digest := "sha256:" + strings.Repeat("ab", 32)
+	storeTestImage(t, s, "app:1@"+digest)
+	for _, ref := range []string{"app@" + digest, "app:other@" + digest, "docker.io/library/app:1@" + digest} {
+		if _, _, err := s.LoadImageMeta(ref); err != nil {
+			t.Errorf("%s: %v", ref, err)
+		}
+	}
+	if _, _, err := s.LoadImageMeta("app:1"); err == nil {
+		t.Error("the tag alone names the pinned image")
+	}
+	if a, b := repoName("GHCR.io/o/app:1@"+digest), repoName("ghcr.io/o/app"); a != b {
+		t.Errorf("policy name %q, want %q", a, b)
 	}
 }

@@ -154,7 +154,7 @@ func (s *Store) pullPlatform() (osName, archName string) {
 }
 
 // Pull fetches an image from a registry and caches blobs locally.
-// ref format: [registry/]name[:tag|@digest]
+// ref format: [registry/]name[:tag][@digest]
 func (s *Store) Pull(ctx context.Context, ref string) (*oci.ImageConfig, error) {
 	return s.PullWithProgress(ctx, ref, nil, nil)
 }
@@ -994,16 +994,19 @@ func (r *idleReader) Close() error {
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
+// parseRef splits a reference; tag is the digest when there is one. In
+// name:tag@digest the digest decides and the tag is dropped.
 func parseRef(ref string) (registry, repo, tag string) {
 	registry = defaultRegistry
 	tag = "latest"
 
-	if idx := strings.Index(ref, "@"); idx != -1 {
+	ref, digest, pinned := strings.Cut(ref, "@")
+	if idx := strings.LastIndex(ref, ":"); idx != -1 && !strings.Contains(ref[idx:], "/") {
 		tag = ref[idx+1:]
 		ref = ref[:idx]
-	} else if idx := strings.LastIndex(ref, ":"); idx != -1 && !strings.Contains(ref[idx:], "/") {
-		tag = ref[idx+1:]
-		ref = ref[:idx]
+	}
+	if pinned {
+		tag = digest
 	}
 
 	parts := strings.SplitN(ref, "/", 2)
