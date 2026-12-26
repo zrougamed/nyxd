@@ -52,19 +52,20 @@ Ownership is taken from the archive.
 </Heading>
 
 <ParamsDetails
-  {...require("./container-archive-put.ParamsDetails.json")}
+  parameters={[{"name":"raw","in":"query","description":"1: extract the stream as is; `path` must be an existing directory","schema":{"type":"string"}},{"name":"id","in":"path","required":true,"schema":{"type":"string"}},{"name":"path","in":"query","required":true,"description":"Absolute path in the container","schema":{"type":"string"}}]}
 >
   
 </ParamsDetails>
 
 <RequestSchema
-  {...require("./container-archive-put.RequestSchema.json")}
+  title={"Body"}
+  body={{"required":true,"content":{"application/x-tar":{"schema":{"type":"string","format":"binary"}}}}}
 >
   
 </RequestSchema>
 
 <StatusCodes
-  {...require("./container-archive-put.StatusCodes.json")}
+  responses={{"200":{"description":"Copied"},"400":{"description":"Invalid path or archive"},"404":{"description":"No such container","or no such parent directory":null},"409":{"description":"The container is not running"}}}
 >
   
 </StatusCodes>

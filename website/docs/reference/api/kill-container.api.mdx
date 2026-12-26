@@ -49,19 +49,20 @@ Optional JSON body `{"signal":"KILL"}` (or `SIGKILL`). Used by foreground `nyx r
 </Heading>
 
 <ParamsDetails
-  {...require("./kill-container.ParamsDetails.json")}
+  parameters={[{"name":"id","in":"path","required":true,"schema":{"type":"string"}}]}
 >
   
 </ParamsDetails>
 
 <RequestSchema
-  {...require("./kill-container.RequestSchema.json")}
+  title={"Body"}
+  body={{"required":false,"content":{"application/json":{"schema":{"type":"object","properties":{"signal":{"type":"string","description":"Signal name without or with `SIG` prefix (e.g. `KILL`, `SIGTERM`)."}}}}}}}
 >
   
 </RequestSchema>
 
 <StatusCodes
-  {...require("./kill-container.StatusCodes.json")}
+  responses={{"200":{"description":"Kill accepted","content":{"application/json":{"schema":{"type":"object","required":["ok","id","signal"],"properties":{"ok":{"type":"boolean"},"id":{"type":"string"},"signal":{"type":"string","example":"KILL"}},"title":"KillResponse"}}}},"400":{"description":"Bad request"},"404":{"description":"Container not found"},"503":{"description":"Supervisor unavailable"}}}
 >
   
 </StatusCodes>

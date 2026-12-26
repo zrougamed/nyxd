@@ -48,13 +48,13 @@ the live address on the bridge when the interface exists (stock daemon:
 </ParamsDetails>
 
 <RequestSchema
-  {...require("./get-network.RequestSchema.json")}
+  title={"Body"}
 >
   
 </RequestSchema>
 
 <StatusCodes
-  {...require("./get-network.StatusCodes.json")}
+  responses={{"200":{"description":"Network identity","content":{"application/json":{"schema":{"type":"object","required":["driver"],"properties":{"driver":{"type":"string","description":"Active `-net-driver` value (`native`, `cni`, or `host`).","example":"native"},"bridge":{"type":"string","description":"Default host bridge (native driver).","example":"nyxbr0"},"gateway":{"type":"string","description":"Bridge gateway IPv4.","example":"10.88.0.1"},"subnet":{"type":"string","description":"Container subnet CIDR.","example":"10.88.0.0/16"}},"title":"NetworkResponse"}}}}}}
 >
   
 </StatusCodes>

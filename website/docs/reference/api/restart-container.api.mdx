@@ -50,19 +50,19 @@ again with the same settings. An exited container is just started.
 </Heading>
 
 <ParamsDetails
-  {...require("./restart-container.ParamsDetails.json")}
+  parameters={[{"name":"id","in":"path","required":true,"schema":{"type":"string"}},{"name":"t","in":"query","required":false,"schema":{"type":"integer","minimum":0,"maximum":3600},"description":"Seconds to wait for the stop before SIGKILL (default the container's stop timeout)"}]}
 >
   
 </ParamsDetails>
 
 <RequestSchema
-  {...require("./restart-container.RequestSchema.json")}
+  title={"Body"}
 >
   
 </RequestSchema>
 
 <StatusCodes
-  {...require("./restart-container.StatusCodes.json")}
+  responses={{"200":{"description":"Restarted","content":{"application/json":{"schema":{"type":"object","required":["ok","id"],"properties":{"ok":{"type":"boolean"},"id":{"type":"string"}},"title":"StopResponse"}}}},"400":{"description":"Bad `t`, or the start failed"},"404":{"description":"No such container"},"503":{"description":"Supervisor unavailable"}}}
 >
   
 </StatusCodes>

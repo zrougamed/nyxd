@@ -52,19 +52,19 @@ With `?detail=1` or `?detail=true`, also returns `items`: an array of
 </Heading>
 
 <ParamsDetails
-  {...require("./list-containers.ParamsDetails.json")}
+  parameters={[{"name":"detail","in":"query","required":false,"schema":{"type":"string","enum":["1","true",""]},"description":"When `1` or `true`, include per-container metadata in `items`."},{"name":"all","in":"query","required":false,"schema":{"type":"string","enum":["1","true",""]},"description":"With `detail`, also list exited containers that were not removed (status `exited`,\nwith `exit_code`), like `docker ps -a`.\n"}]}
 >
   
 </ParamsDetails>
 
 <RequestSchema
-  {...require("./list-containers.RequestSchema.json")}
+  title={"Body"}
 >
   
 </RequestSchema>
 
 <StatusCodes
-  {...require("./list-containers.StatusCodes.json")}
+  responses={{"200":{"description":"Container list (with or without detail)","content":{"application/json":{"schema":{"oneOf":[{"type":"object","required":["containers"],"properties":{"containers":{"type":"array","items":{"type":"string"}}},"title":"ContainersResponse"},{"type":"object","required":["containers","items"],"properties":{"containers":{"type":"array","items":{"type":"string"}},"items":{"type":"array","items":{"type":"object","required":["id","short_id","image","status"],"properties":{"id":{"type":"string","description":"Canonical supervisor id (e.g. compose project_service)."},"short_id":{"type":"string","description":"Stable 12-char lowercase hex id (Docker-style) derived from id; use for ps/stop prefixes."},"image":{"type":"string"},"ip":{"type":"string"},"ports":{"type":"string"},"status":{"type":"string","description":"crun state status (e.g. running, stopped), or `exited` for a container that is not running"},"exit_code":{"type":"integer","description":"Exit status of an exited container (128+N for signal N)"}},"title":"ContainerItem"}}},"title":"ContainersDetailResponse"}]}}}}}}
 >
   
 </StatusCodes>

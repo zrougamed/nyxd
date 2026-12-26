@@ -48,19 +48,19 @@ Used by `nyx compose up` to decide which `build:` services to build.
 </Heading>
 
 <ParamsDetails
-  {...require("./inspect-image.ParamsDetails.json")}
+  parameters={[{"name":"ref","in":"query","required":true,"schema":{"type":"string"}}]}
 >
   
 </ParamsDetails>
 
 <RequestSchema
-  {...require("./inspect-image.RequestSchema.json")}
+  title={"Body"}
 >
   
 </RequestSchema>
 
 <StatusCodes
-  {...require("./inspect-image.StatusCodes.json")}
+  responses={{"200":{"description":"The image is present","content":{"application/json":{"schema":{"type":"object","properties":{"ref":{"type":"string"},"id":{"type":"string","description":"Config digest (`sha256:...`)"}}}}}},"400":{"description":"Missing ref"},"404":{"description":"Not in the local store"},"503":{"description":"Image store not configured"}}}
 >
   
 </StatusCodes>

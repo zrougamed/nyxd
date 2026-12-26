@@ -51,19 +51,19 @@ settings and its logs.
 </Heading>
 
 <ParamsDetails
-  {...require("./remove-container.ParamsDetails.json")}
+  parameters={[{"name":"id","in":"path","required":true,"schema":{"type":"string"}}]}
 >
   
 </ParamsDetails>
 
 <RequestSchema
-  {...require("./remove-container.RequestSchema.json")}
+  title={"Body"}
 >
   
 </RequestSchema>
 
 <StatusCodes
-  {...require("./remove-container.StatusCodes.json")}
+  responses={{"200":{"description":"Removed","content":{"application/json":{"schema":{"type":"object","required":["ok","id"],"properties":{"ok":{"type":"boolean"},"id":{"type":"string"}},"title":"RemoveResponse"}}}},"400":{"description":"Bad request"},"404":{"description":"Container not found"},"503":{"description":"Supervisor unavailable"}}}
 >
   
 </StatusCodes>
