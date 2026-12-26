@@ -1,11 +1,11 @@
 ---
 id: system-prune
-title: "Remove what nothing references (nyx system prune)"
-description: "Exited containers and their logs, logs and overlays of containers that no longer exist, the"
-sidebar_label: "Remove what nothing references (nyx system prune)"
+title: "Prune unused data"
+description: "Removes what nothing references."
+sidebar_label: "Prune unused data"
 hide_title: true
 hide_table_of_contents: true
-api: eJztVt1v2zYQ/1cOfEoERUr20Ad1GJBlGdZ9tEbiYhvioKKls8WGOqpHyrZg+H8fjlJaJw0GDOjj/CBL5N2P9/k77lXQa6+KO+UHH7BV96mq0VdsumAcqUJd70zAGipHQRtC9qCphtCgYbBu7dP4jItug2z14MGtjuVDowOQA+tojQy4Mz6kgrCgZW9sDZWuGowIVg+iQQ5Mq9cIvUcPJ0sXGnjALsDKMWiCxvUMehWQBWaALTLClk0ISKfZgsqo7UvQ1jtgbN0G/QgZwT8bFw9Iodw427eiQLrFGqbPp6Kt6yn4bEE3PZGh9fOQbMXNaE7vETQjEG7EQtdXDdbZglSqXIesJbJvalVMMZ9xT6hSxfipRx9+dPWgir0SeKQgr7rrrKmiXv7RS1r2ylcNtlrewtChKpRbfsQqqFR1LKcEg152R6+P5JbOWdSkDqma/Hx5s+bhA/f00mb8icG+c+RHgO/Oz+XvafH8KTHZag8njmHrelvDEk+njNTpYynBcgjogbGy2kgCTjQB+mBaHRC2JjQwWXOq0m8VGPfwn/0Wl6PlL6HrujZiiLazJ+dMcppZDypVJmB7vO4DG1qrKaBTAI72DQVcI09BP6SqxdA4qZ7O+eiVDo0qVL65yMd6yrupoDzyBlm6e696tqpQTQhdkefWVdo2o/rThL33CGXVs4Wzs57M7sy76gEDfC+n/ADP9fMsy0o4kdfYOmA8mDU5xvo1OLJDzO6EIRDQ6hCQvXSpOtynSrJ286Xwr3e67SweF27gHo9Kdfz8nCT5PKTK0MrFoJkg2oqG3chZ7Cxczt585egfhkyrLfwyn89EIFJLkohekqQQQ1eDI9CQJO/J7KB2rTY0OZMkcFLjSvc2QJlzT7loxkcmEqU4OG+El0zkkfnVDKzxAYVKlgNMytmCFpQkV9paoRSJ1uXsTZLIclmWS+2bBY358LfPcvLCsV8naHORd4bWEU1Ab7CzusKXjR5bbRB2Pc6ZYyjf/v3XTx9u3139dj0vIYeShh1MhpSTE5d9aJDC1I9FkgA5Qgiu1gOcRJMgcO/DaQa3Ezxya7w3jnxkzDB0ptLWDlCev3p1/oh8zezYC2KraQB2vdCF0GwZcBfyzmpDJSxdbdDDil0LpUQii4rla/j19t1bQKo7ZygI0YSeCcrn9FFKwn1fVej9yNfSP2PBXGTn2blKlTUVko8VKhWvCjVzdvjZcQtvHVWubZEroy38PgrCo+KXDvRFnnfODivHbcdO+CNzvM4naJ/TMVAeAXIlvS8t32o6OvwmEtI4fMiFRqqIcYWMVMnslDyNtACRFk6fd8LRoPl/1n/TWT8R+JcKlQESq2A/kfad2lwIT49XLxlQQtz3qYrcXNyp/X6pPb5nezjI8qceeVDF3X2qNpqNXgrX3d0fUtWgrpEj0z/goAp1NSb1bC5GiLjt4xR6PjAP6aPGZVVhF/5V9v5o+sze3c5VqpbTbaV1teiw3spNRm9VoeJ1R7TjuItre2U1rXu9FtkRU37/AGjsuBM=
+api: eJztVt9v20YM/leIe2liyFa6hz6oxYAsy9DuR2skLrYhDqqzRFvXnEj17mRbCPy/Dzwpieu6W/eyp/lB1lHkdySP/Hj3KuiVV9mN8p0PWKvbRJXoC2eaYJhUpq6w5jV62FQ6AHGoDK3A4RIdUoF+Mqc5XW5NwBIKpqANofOgqYRQoXFgeeWT+IxCXqOzuvPAy3390KODZVqhA9waHxJBmNOiNbaEQhcVRgSrO7EgBlPrFULr0cPJgkMFd9gEWLIDTVBx60AvAzqB6WCDDmHjTAhIp5M55dHa56CtZ3BDlL1QwB+dixskkK/ZtrUYkK6xhGH5uWrNLQXJyVVLJIk6SElMYnSn9QjaIRCuxUNuiwrLyZxUorhBpyX7b0qVDecydS2hStR2XHCJ17puLMqx3SuraaUydV2htSpRVi/QqkwVrZOl59YVOKxhPG7JbMeeizsMkLqWUuq2ZXxMRArz+ZwAxq/h2QVTQArjWddgBrpprCmiV+lHz/TsQbOEZ/dz1adtrjIIrsUE5qp03QfX0oNo92BQhdBkaWq50LZiH9L187QPMW0kxjmpXfLVqKjb7gdF3RZ6Y4jGMB4PBzgel64biwOkdreJcvipRR9+4LJT2b0q+uDk9TAykeE2JlheezyVxbgeouqXu0T5osJai17oGvGIFx+xCCpRjZNjDEZsn1Ae9RbMFrXEqoZCOv7xccMvP8afROYbJt8DfHd2Jn+fd/DvUnQb7eGEHWy4tSUs8HQo+TJ56FVYdAE9OCysNlLhJ5oAfTC1DggbEyoYvDlVyT9l8FsTw3f/Om4JOXp+DF2XpRFHtJ1+ts+gp53TnUqUCVjvy31whlZqSOiQgL3vhgKu0A1J3yWqxlCxtGfDPkalQ6UydVjNUqzo1uj6XpWezNRhC6hDyn3vEfIjDftKdvn+yxaaTCY5nMhr5CYwHsyK2GH5EphsF093wBAIqHUI6LzQYOwOObWrpw65/Fr5P5bq8W4wtOSYNBPs0J79UHBs4Xz65otAfzNkam3h9Ww2FYXI3aOR2I1GCcTUlcAEGkaj92S2UHKtDQ3BjEZwUuJStzZAfoTNcglwVgnxm0jUs4spWOMDClcvOhiM4wwbjS60tcLZkq3z6ZvRSMR5ni+0r+bUn4e//gYSPcZxjaFVRBPQK2ysLvC4032rdTK+9s+MHeRv//zjxw/X7y5+uZzlkEIu/Dc4kg9BnLehQgpDP2ajERATQuBSd3ASXRJC9uF0AtcDPLraeG+YfBxJoWtMoa3tID978eLsAfnSOXZeEGtNHThuhS5kjuUBtyFtrDaUw4JLgx6WjmvIJROTaJi/hJ+v370FpLJhQ0GIJrSOID+kj1wO3LdFgd73A1H6py+Y55OzyZnMA1Mg+VihUvEqU1O23U/sanjLVHBdoyuMtvBrrwgPhk8d6LM0bdh2S3Z141j4Y8JulQ7QPqV9oDQCpEp6X1q+1rS/eRw+LbUeSyh10IeVvjdx/r9Q/ecXqoHEn6pUhkishPuBuG/U+rlwdX8HliEl5H2bqMjP2Y26v19oj++d3e1E/KlF16ns5jZRa+2MXgjf3dzuElWhLtFFtr/DTmVq/x4ltaxtGyfR4dCUW09vcV4U2IS/1b3dm0DTd9czlajFcLWpuRQbpzcqic9MxTulWMeRF2X9DavVK9HtMeX3Fw16QAw=
 sidebar_class_name: "post api-method"
 info_path: docs/reference/api/nyxd-control-api
 custom_edit_url: null
@@ -23,7 +23,7 @@ import Translate from "@docusaurus/Translate";
 <Heading
   as={"h1"}
   className={"openapi__heading"}
-  children={"Remove what nothing references (nyx system prune)"}
+  children={"Prune unused data"}
 >
 </Heading>
 
@@ -36,6 +36,8 @@ import Translate from "@docusaurus/Translate";
 </MethodEndpoint>
 
 
+
+Removes what nothing references.
 
 Exited containers and their logs, logs and overlays of containers that no longer exist, the
 build cache and layers no image uses (both kept for an hour after they were written).
@@ -57,7 +59,7 @@ Running containers and what they use are never touched.
 
 <RequestSchema
   title={"Body"}
-  body={{"content":{"application/json":{"schema":{"type":"object","properties":{"images":{"type":"boolean"},"volumes":{"type":"boolean"},"dry_run":{"type":"boolean"}}}}}}}
+  body={{"content":{"application/json":{"example":{"images":true,"dry_run":true},"schema":{"type":"object","properties":{"images":{"type":"boolean"},"volumes":{"type":"boolean"},"dry_run":{"type":"boolean"}}}}}}}
 >
   
 </RequestSchema>

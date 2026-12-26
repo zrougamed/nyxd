@@ -57,6 +57,7 @@ const config: Config = {
   themes: ['docusaurus-theme-openapi-docs'],
 
   plugins: [
+    './plugins/api-index.ts',
     [
       'docusaurus-plugin-openapi-docs',
       {
@@ -76,6 +77,7 @@ const config: Config = {
   ],
 
   themeConfig: {
+    api: {sidebarMethodBadges: true},
     image: 'img/logo.svg',
     colorMode: {
       defaultMode: 'light',
@@ -96,7 +98,7 @@ const config: Config = {
           label: 'Documentation',
         },
         {to: '/get-started', label: 'Get started', position: 'left'},
-        {to: '/docs/reference/api/', label: 'API', position: 'left'},
+        {type: 'docSidebar', sidebarId: 'apiSidebar', position: 'left', label: 'API'},
         {
           href: 'https://github.com/zrougamed/nyxd',
           label: 'GitHub',
@@ -149,8 +151,12 @@ const config: Config = {
               href: 'https://github.com/zrougamed/nyxd',
             },
             {
+              label: 'API',
+              to: '/docs/reference/api',
+            },
+            {
               label: 'OpenAPI Spec',
-              href: 'https://raw.githubusercontent.com/zrougamed/nyxd/main/docs/openapi.yaml',
+              href: 'https://nyxd.io/openapi.yaml',
             },
           ],
         },

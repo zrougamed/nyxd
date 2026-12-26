@@ -27,19 +27,39 @@ servers:
       Use `curl --unix-socket <path> http://localhost/...` (host name is ignored; only the socket path matters).
 
 tags:
-  - name: system
-    description: Health and version
-  - name: images
-    description: Image pull, list, and remove
   - name: containers
-    description: Container lifecycle and exec
+    x-displayName: Containers
+    description: Run, inspect and control containers
+  - name: images
+    x-displayName: Images
+    description: Pull, build, move and remove images
+  - name: compose
+    x-displayName: Compose
+    description: Start and stop the services of a Compose file
+  - name: updates
+    x-displayName: Image updates
+    description: Keep labelled containers on the current image of their tag
+  - name: system
+    x-displayName: System
+    description: The daemon, its host, disk use, events and metrics
 
 paths:
   /v1/ping:
     get:
       tags: [system]
-      summary: Liveness probe
+      summary: Ping
+      description: Answers when the daemon is up.
       operationId: ping
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |
+            curl --unix-socket /run/nyxd/nyxd.sock \
+              http://localhost/v1/ping
+        - lang: Shell
+          label: nyx
+          source: |
+            nyx ping
       responses:
         "200":
           description: OK
@@ -51,26 +71,48 @@ paths:
   /v1/version:
     get:
       tags: [system]
-      summary: Daemon version metadata
+      summary: Daemon version
+      description: Version, commit and build date of the daemon.
       operationId: getVersion
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |
+            curl --unix-socket /run/nyxd/nyxd.sock \
+              http://localhost/v1/version
+        - lang: Shell
+          label: nyx
+          source: |
+            nyx version
       responses:
         "200":
           description: Version payload
           content:
             application/json:
+              example: {"daemon": "nyxd", "version": "v1.5.0", "commit": "55bdf811", "buildDate": "2026-12-26T12:27:31Z"}
               schema:
                 $ref: "#/components/schemas/VersionResponse"
 
   /v1/info:
     get:
       tags: [system]
-      summary: How the daemon runs and on what host
+      summary: Daemon and host info
       description: |
         Plain facts for `nyx info` and bug reports: version and build, mode (`rootful`, `rootless`,
         `userns-remap`), network driver, storage and log directories with free space, kernel, cgroup v2
         and whether resource limits apply, AppArmor, the crun binary and version, and container and
         image counts. Fields that could not be read are empty.
       operationId: getInfo
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |
+            curl --unix-socket /run/nyxd/nyxd.sock \
+              http://localhost/v1/info
+        - lang: Shell
+          label: nyx
+          source: |
+            nyx info --json
       responses:
         "200":
           description: Daemon and host facts
@@ -88,6 +130,12 @@ paths:
         `compose_service`; daemon uptime, containers by state, image count, build info and Go
         runtime basics. nyxd `-metrics-listen ADDR` also serves it at `http://ADDR/metrics`.
       operationId: getMetrics
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |
+            curl --unix-socket /run/nyxd/nyxd.sock \
+              http://localhost/v1/metrics
       responses:
         "200":
           description: Metrics
@@ -99,12 +147,22 @@ paths:
   /v1/system/df:
     get:
       tags: [system]
-      summary: Disk use (nyx system df)
+      summary: Disk usage
       description: |
         Count, in use, size and reclaimable bytes for images (shared layers counted once, extracted
         layers included), build cache, containers (writable layers), logs and volumes, plus per-item
         details. Sizes are allocated bytes on disk.
       operationId: systemDF
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |
+            curl --unix-socket /run/nyxd/nyxd.sock \
+              http://localhost/v1/system/df
+        - lang: Shell
+          label: nyx
+          source: |
+            nyx system df
       responses:
         "200":
           description: Disk use
@@ -139,16 +197,31 @@ paths:
   /v1/system/prune:
     post:
       tags: [system]
-      summary: Remove what nothing references (nyx system prune)
+      summary: Prune unused data
       description: |
+        Removes what nothing references.
+
         Exited containers and their logs, logs and overlays of containers that no longer exist, the
         build cache and layers no image uses (both kept for an hour after they were written).
         `images` also removes images no container uses, `volumes` named volumes no container mounts.
         Running containers and what they use are never touched.
       operationId: systemPrune
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |
+            curl --unix-socket /run/nyxd/nyxd.sock \
+              -H 'Content-Type: application/json' \
+              -d '{"images": true, "dry_run": true}' \
+              http://localhost/v1/system/prune
+        - lang: Shell
+          label: nyx
+          source: |
+            nyx system prune --images --dry-run
       requestBody:
         content:
           application/json:
+            example: {"images": true, "dry_run": true}
             schema:
               type: object
               properties:
@@ -171,69 +244,30 @@ paths:
                       type: array
                       items: {type: string}
                   reclaimed: {type: integer}
-  /v1/containers/{id}/archive:
-    parameters:
-      - name: id
-        in: path
-        required: true
-        schema: {type: string}
-      - name: path
-        in: query
-        required: true
-        description: Absolute path in the container
-        schema: {type: string}
-    get:
-      tags: [containers]
-      summary: Copy a file or directory out of a running container (nyx cp)
-      description: |
-        A tar stream of `path`, its top-level entry named after the last element of `path`. Symlinks
-        are stored, not followed; symlinks along `path` resolve inside the container's root. Paths
-        under a bind mount read the mount's source.
-      operationId: containerArchiveGet
-      responses:
-        "200":
-          description: Tar stream
-          content:
-            application/x-tar:
-              schema: {type: string, format: binary}
-        "400": {description: "Relative path, kernel filesystem (/proc, /sys, /dev) or tmpfs mount"}
-        "404": {description: No such container, or no such path in it}
-        "409": {description: The container is not running}
-    put:
-      tags: [containers]
-      summary: Copy a tar stream into a running container (nyx cp)
-      description: |
-        When `path` is an existing directory, the archive is extracted into it. Otherwise it is
-        extracted into the parent with the archive's top-level entry renamed to the last element of
-        `path`. Every write stays inside the container; names starting with `.wh.` are ordinary files.
-        Ownership is taken from the archive.
-      operationId: containerArchivePut
-      parameters:
-        - name: raw
-          in: query
-          description: "1: extract the stream as is; `path` must be an existing directory"
-          schema: {type: string}
-      requestBody:
-        required: true
-        content:
-          application/x-tar:
-            schema: {type: string, format: binary}
-      responses:
-        "200": {description: Copied}
-        "400": {description: Invalid path or archive}
-        "404": {description: No such container, or no such parent directory}
-        "409": {description: The container is not running}
 
   /v1/events:
     get:
       tags: [system]
-      summary: Stream container and image events (nyx events)
+      summary: Stream events
       description: |
+        Container and image events as they happen.
+
         Newline-delimited JSON, one event per line, kept open until the client goes away. `since`
         first replays the events nyxd keeps in memory (the last 1000). A client that falls behind
         receives `{"type":"events_dropped"}` and is disconnected. Container actions: create, start,
         die, oom, restart, health_status, remove; image actions: pull, build, remove.
       operationId: getEvents
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |
+            curl --unix-socket /run/nyxd/nyxd.sock \
+              -N \
+              'http://localhost/v1/events?since=10m&filter=type=container'
+        - lang: Shell
+          label: nyx
+          source: |
+            nyx events --since 10m --filter type=container
       parameters:
         - name: since
           in: query
@@ -267,10 +301,23 @@ paths:
 
   /v1/updates:
     get:
-      tags: [containers]
-      summary: Check image updates for containers labelled nyx.update=digest
-      description: Compares each tag's recorded digest with the registry's (HEAD); nothing is pulled or restarted.
+      tags: [updates]
+      summary: Check for updates
+      description: |
+        Checks the images of running containers labelled `nyx.update=digest`.
+
+        Compares each tag's recorded digest with the registry's (HEAD); nothing is pulled or restarted.
       operationId: checkUpdates
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |
+            curl --unix-socket /run/nyxd/nyxd.sock \
+              http://localhost/v1/updates
+        - lang: Shell
+          label: nyx
+          source: |
+            nyx update --check
       responses:
         "200":
           description: One result per opted-in running container
@@ -278,12 +325,25 @@ paths:
             application/json:
               schema: {$ref: "#/components/schemas/UpdateResults"}
     post:
-      tags: [containers]
-      summary: Update containers labelled nyx.update=digest now
+      tags: [updates]
+      summary: Apply updates
       description: |
+        Updates running containers labelled `nyx.update=digest`.
+
         Pulls tags whose digest moved and recreates their containers; a container that does not start or
         pass its health check is put back on its previous image (action `rolled back`).
       operationId: runUpdates
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |
+            curl --unix-socket /run/nyxd/nyxd.sock \
+              -X POST \
+              http://localhost/v1/updates
+        - lang: Shell
+          label: nyx
+          source: |
+            nyx update
       responses:
         "200":
           description: One result per opted-in running container
@@ -294,13 +354,19 @@ paths:
   /v1/network:
     get:
       tags: [system]
-      summary: Active network identity
+      summary: Network details
       description: |
         Returns the daemon's active network driver and, for the native driver,
         the default bridge name, gateway IPv4, and subnet CIDR. Values match
         the live address on the bridge when the interface exists (stock daemon:
         `nyxbr0`, `10.88.0.1`, `10.88.0.0/16`).
       operationId: getNetwork
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |
+            curl --unix-socket /run/nyxd/nyxd.sock \
+              http://localhost/v1/network
       responses:
         "200":
           description: Network identity
@@ -312,13 +378,23 @@ paths:
   /v1/containers:
     get:
       tags: [containers]
-      summary: List supervised containers
+      summary: List containers
       description: |
         Without `detail`, returns `{"containers":["id",...]}` (IDs only).
 
         With `?detail=1` or `?detail=true`, also returns `items`: an array of
         `{id, image, ip, status}` suitable for `nyx ps`.
       operationId: listContainers
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |
+            curl --unix-socket /run/nyxd/nyxd.sock \
+              'http://localhost/v1/containers?detail=1&all=1'
+        - lang: Shell
+          label: nyx
+          source: |
+            nyx ps -a
       parameters:
         - name: detail
           in: query
@@ -341,6 +417,7 @@ paths:
           description: Container list (with or without detail)
           content:
             application/json:
+              example: {"containers": ["web"], "items": [{"id": "web", "short_id": "4b5e57f6eb2f", "image": "nginx:alpine", "ip": "10.88.0.2", "status": "running"}]}
               schema:
                 oneOf:
                   - $ref: "#/components/schemas/ContainersResponse"
@@ -349,17 +426,30 @@ paths:
   /v1/images/pull:
     post:
       tags: [images]
-      summary: Pull an image from a registry
+      summary: Pull an image
       description: |
         When `stream` is **false** or omitted, returns a single JSON object on success.
 
         When `stream` is **true**, the response is **`application/x-ndjson`**: one JSON object per line
         (`PullEvent`), flushed progressively, ending with a `phase: done` line (or `phase: error`).
       operationId: pullImage
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |
+            curl --unix-socket /run/nyxd/nyxd.sock \
+              -H 'Content-Type: application/json' \
+              -d '{"ref": "nginx:alpine"}' \
+              http://localhost/v1/images/pull
+        - lang: Shell
+          label: nyx
+          source: |
+            nyx pull nginx:alpine
       requestBody:
         required: true
         content:
           application/json:
+            example: {"ref": "nginx:alpine"}
             schema:
               $ref: "#/components/schemas/PullRequest"
       responses:
@@ -367,6 +457,7 @@ paths:
           description: Success — either one JSON document or NDJSON stream
           content:
             application/json:
+              example: {"ok": true, "ref": "nginx:alpine", "config": {"os": "linux", "architecture": "amd64", "entrypoint": ["/docker-entrypoint.sh"], "cmd": ["nginx", "-g", "daemon off;"], "working_dir": "/", "env_len": 7}}
               schema:
                 $ref: "#/components/schemas/PullResponseJSON"
             application/x-ndjson:
@@ -385,17 +476,43 @@ paths:
   /v1/containers/run:
     post:
       tags: [containers]
-      summary: Create and start a container
+      summary: Run a container
       description: |
-        Starts an OCI workload via crun. If the image is not in the local store, the daemon pulls it first.
-        When `stream: true`, the response is `application/x-ndjson` (same `PullEvent` lines as `POST /v1/images/pull` if a pull runs, then `phase: run` with `container_id`). Otherwise the response is a single JSON `RunResponse`.
-        With `Content-Type: application/x-nyxd-run+v1` (first line JSON `RunRequest`, then optional stdin), the response is the container's attached stdio until it exits (`nyx run -it`, and foreground `nyx run --rm`), and `X-Nyxd-Container-Id` is set. nyxd v1.1.5 and older attach only with `tty` or `stdin` and otherwise return a JSON `RunResponse`.
-        If `id` is omitted, the server generates one from the image reference.
+        Starts a container with crun. If the image is not in the local store, nyxd pulls it first.
+        Without an `id`, nyxd makes one from the image reference.
+
+        The request decides what the response is:
+
+        - By default, one JSON `RunResponse` once the container has started.
+        - With `stream: true`, `application/x-ndjson`: the `PullEvent` lines of `POST /v1/images/pull` if an
+          image is pulled, then `phase: run` with `container_id`.
+        - With `Content-Type: application/x-nyxd-run+v1` (a `RunRequest` on the first line, then optional
+          stdin), the container's output until it exits, as in `nyx run -it` and `nyx run --rm`. The
+          `X-Nyxd-Container-Id` header has the ID. nyxd v1.1.5 and older attach only with `tty` or `stdin`,
+          and otherwise return a JSON `RunResponse`.
       operationId: runContainer
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |
+            curl --unix-socket /run/nyxd/nyxd.sock \
+              -H 'Content-Type: application/json' \
+              -d '{
+                "id": "web",
+                "image": "nginx:alpine",
+                "publish": ["8080:80"],
+                "restart": "unless-stopped"
+              }' \
+              http://localhost/v1/containers/run
+        - lang: Shell
+          label: nyx
+          source: |
+            nyx run -d --name web -p 8080:80 --restart unless-stopped nginx:alpine
       requestBody:
         required: true
         content:
           application/json:
+            example: {"id": "web", "image": "nginx:alpine", "publish": ["8080:80"], "restart": "unless-stopped"}
             schema:
               $ref: "#/components/schemas/RunRequest"
           application/x-nyxd-run+v1:
@@ -408,6 +525,7 @@ paths:
           description: Started (JSON), pull+run stream (NDJSON when `stream` is true), or attached stdio
           content:
             application/json:
+              example: {"ok": true, "id": "web", "image": "nginx:alpine"}
               schema:
                 $ref: "#/components/schemas/RunResponse"
             application/x-ndjson:
@@ -430,8 +548,8 @@ paths:
 
   /v1/compose/up:
     post:
-      tags: [containers]
-      summary: Apply a nyx compose file and start the stack
+      tags: [compose]
+      summary: Start a stack
       description: |
         Parses a compose file (strict subset: `nyx-compose`, `docker-compose`, `compose`, or `podman-compose`
         YAML on disk), merges `.env` from the compose directory with the process environment, substitutes
@@ -442,10 +560,23 @@ paths:
         dependency has no `healthcheck`), `service_completed_successfully` waits for it to exit 0 (a
         non-zero exit fails the request and the remaining services are not started).
       operationId: composeUp
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |
+            curl --unix-socket /run/nyxd/nyxd.sock \
+              -H 'Content-Type: application/json' \
+              -d '{"file": "/srv/app/compose.yaml"}' \
+              http://localhost/v1/compose/up
+        - lang: Shell
+          label: nyx
+          source: |
+            nyx compose up -f /srv/app/compose.yaml
       requestBody:
         required: true
         content:
           application/json:
+            example: {"file": "/srv/app/compose.yaml"}
             schema:
               $ref: "#/components/schemas/ComposeProjectRequest"
       responses:
@@ -453,6 +584,7 @@ paths:
           description: Stack started
           content:
             application/json:
+              example: {"ok": true, "ids": ["app-web"], "services": [{"id": "app-web", "service": "web", "action": "started"}]}
               schema:
                 $ref: "#/components/schemas/ComposeUpResponse"
         "400":
@@ -462,17 +594,30 @@ paths:
 
   /v1/compose/start:
     post:
-      tags: [containers]
-      summary: Start stopped compose services
+      tags: [compose]
+      summary: Start services
       description: |
         Starts the stack's exited services (all, or `services`) in dependency order with the
         settings they were created with. Running services are left alone. A service that never
         had a container is an error: `compose up` creates it.
       operationId: composeStart
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |
+            curl --unix-socket /run/nyxd/nyxd.sock \
+              -H 'Content-Type: application/json' \
+              -d '{"file": "/srv/app/compose.yaml"}' \
+              http://localhost/v1/compose/start
+        - lang: Shell
+          label: nyx
+          source: |
+            nyx compose start -f /srv/app/compose.yaml
       requestBody:
         required: true
         content:
           application/json:
+            example: {"file": "/srv/app/compose.yaml"}
             schema:
               $ref: "#/components/schemas/ComposeProjectRequest"
       responses:
@@ -487,16 +632,32 @@ paths:
 
   /v1/compose/restart:
     post:
-      tags: [containers]
-      summary: Restart compose services
+      tags: [compose]
+      summary: Restart services
       description: |
         Restarts the stack's services (all, or `services`) one by one in dependency order; exited
         ones are started.
       operationId: composeRestart
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |
+            curl --unix-socket /run/nyxd/nyxd.sock \
+              -H 'Content-Type: application/json' \
+              -d '{
+                "file": "/srv/app/compose.yaml",
+                "services": ["web"]
+              }' \
+              http://localhost/v1/compose/restart
+        - lang: Shell
+          label: nyx
+          source: |
+            nyx compose restart -f /srv/app/compose.yaml web
       requestBody:
         required: true
         content:
           application/json:
+            example: {"file": "/srv/app/compose.yaml", "services": ["web"]}
             schema:
               $ref: "#/components/schemas/ComposeProjectRequest"
       responses:
@@ -511,16 +672,29 @@ paths:
 
   /v1/compose/stop:
     post:
-      tags: [containers]
-      summary: Stop all services from a compose file
+      tags: [compose]
+      summary: Stop services
       description: |
         Resolves the same project + container IDs as `compose/up`, then stops each service in reverse
         dependency order. Missing containers are ignored (idempotent).
       operationId: composeStop
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |
+            curl --unix-socket /run/nyxd/nyxd.sock \
+              -H 'Content-Type: application/json' \
+              -d '{"file": "/srv/app/compose.yaml"}' \
+              http://localhost/v1/compose/stop
+        - lang: Shell
+          label: nyx
+          source: |
+            nyx compose stop -f /srv/app/compose.yaml
       requestBody:
         required: true
         content:
           application/json:
+            example: {"file": "/srv/app/compose.yaml"}
             schema:
               $ref: "#/components/schemas/ComposeProjectRequest"
       responses:
@@ -537,17 +711,30 @@ paths:
 
   /v1/compose/down:
     post:
-      tags: [containers]
-      summary: Remove compose stack containers (and optionally named volume dirs)
+      tags: [compose]
+      summary: Remove a stack
       description: |
         Stops and removes supervised containers for the stack (reverse dependency order). When
         `remove_volumes` is true, deletes host directories for **declared** top-level named volumes
         under `{nyxd base}/volumes/<project>/…` only if no running container still references that path.
       operationId: composeDown
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |
+            curl --unix-socket /run/nyxd/nyxd.sock \
+              -H 'Content-Type: application/json' \
+              -d '{"file": "/srv/app/compose.yaml"}' \
+              http://localhost/v1/compose/down
+        - lang: Shell
+          label: nyx
+          source: |
+            nyx compose down -f /srv/app/compose.yaml
       requestBody:
         required: true
         content:
           application/json:
+            example: {"file": "/srv/app/compose.yaml"}
             schema:
               $ref: "#/components/schemas/ComposeProjectRequest"
       responses:
@@ -555,6 +742,7 @@ paths:
           description: Stack torn down
           content:
             application/json:
+              example: {"ok": true, "removed": ["app-web"]}
               schema:
                 $ref: "#/components/schemas/ComposeDownResponse"
         "400":
@@ -568,6 +756,17 @@ paths:
       summary: Stop a container
       description: Sends the image stop signal (default SIGTERM) then SIGKILL if needed.
       operationId: stopContainer
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |
+            curl --unix-socket /run/nyxd/nyxd.sock \
+              -X POST \
+              http://localhost/v1/containers/web/stop
+        - lang: Shell
+          label: nyx
+          source: |
+            nyx stop web
       parameters:
         - name: id
           in: path
@@ -579,6 +778,7 @@ paths:
           description: Stop accepted
           content:
             application/json:
+              example: {"ok": true, "id": "web"}
               schema:
                 $ref: "#/components/schemas/StopResponse"
         "400":
@@ -591,12 +791,23 @@ paths:
   /v1/containers/{id}/start:
     post:
       tags: [containers]
-      summary: Start an exited container
+      summary: Start a container
       description: |
         Starts a container that exited (or was stopped) again with the settings it was created
         with, until it is removed. `--rm` containers leave nothing to start. If the image layers
         were pruned since, the current image for the same reference is used.
       operationId: startContainer
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |
+            curl --unix-socket /run/nyxd/nyxd.sock \
+              -X POST \
+              http://localhost/v1/containers/web/start
+        - lang: Shell
+          label: nyx
+          source: |
+            nyx start web
       parameters:
         - name: id
           in: path
@@ -627,6 +838,17 @@ paths:
         Stops a running container (as `stop`, SIGKILL after `t` seconds when given) and starts it
         again with the same settings. An exited container is just started.
       operationId: restartContainer
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |
+            curl --unix-socket /run/nyxd/nyxd.sock \
+              -X POST \
+              'http://localhost/v1/containers/web/restart?t=10'
+        - lang: Shell
+          label: nyx
+          source: |
+            nyx restart -t 10 web
       parameters:
         - name: id
           in: path
@@ -664,6 +886,17 @@ paths:
         network and overlay resources. For an exited container, deletes its saved
         settings and its logs.
       operationId: removeContainer
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |
+            curl --unix-socket /run/nyxd/nyxd.sock \
+              -X POST \
+              http://localhost/v1/containers/web/remove
+        - lang: Shell
+          label: nyx
+          source: |
+            nyx rm web
       parameters:
         - name: id
           in: path
@@ -675,6 +908,7 @@ paths:
           description: Removed
           content:
             application/json:
+              example: {"ok": true, "id": "web"}
               schema:
                 $ref: "#/components/schemas/RemoveResponse"
         "400":
@@ -687,8 +921,10 @@ paths:
   /v1/containers/{id}/exec:
     post:
       tags: [containers]
-      summary: Run a command inside a running container
+      summary: Run a command
       description: |
+        Runs a command inside a running container.
+
         Streams combined stdout/stderr as raw bytes (`application/octet-stream`).
         The HTTP connection stays open until the exec completes.
 
@@ -697,6 +933,19 @@ paths:
         - `application/x-nyxd-exec+v1` — first line is JSON `ExecRequest` (`argv`, optional `tty`, optional `rows`/`cols`);
           remaining bytes stream to `crun exec` stdin (`nyx exec -i`).
       operationId: execInContainer
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |
+            curl --unix-socket /run/nyxd/nyxd.sock \
+              -N \
+              -H 'Content-Type: application/json' \
+              -d '{"argv": ["cat", "/etc/hostname"]}' \
+              http://localhost/v1/containers/web/exec
+        - lang: Shell
+          label: nyx
+          source: |
+            nyx exec web -- cat /etc/hostname
       parameters:
         - name: id
           in: path
@@ -707,6 +956,7 @@ paths:
         required: true
         content:
           application/json:
+            example: {"argv": ["cat", "/etc/hostname"]}
             schema:
               $ref: "#/components/schemas/ExecRequest"
           application/x-nyxd-exec+v1:
@@ -730,10 +980,20 @@ paths:
   /v1/containers/{id}/kill:
     post:
       tags: [containers]
-      summary: Send a signal to a container (default SIGKILL)
+      summary: Send a signal
       description: |
+        Sends a signal to a container, `SIGKILL` by default.
+
         Optional JSON body `{"signal":"KILL"}` (or `SIGKILL`). Used by foreground `nyx run` on Ctrl+C.
       operationId: killContainer
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |
+            curl --unix-socket /run/nyxd/nyxd.sock \
+              -H 'Content-Type: application/json' \
+              -d '{"signal": "SIGHUP"}' \
+              http://localhost/v1/containers/web/kill
       parameters:
         - name: id
           in: path
@@ -744,6 +1004,7 @@ paths:
         required: false
         content:
           application/json:
+            example: {"signal": "SIGHUP"}
             schema:
               type: object
               properties:
@@ -767,11 +1028,22 @@ paths:
   /v1/containers/{id}/logs:
     get:
       tags: [containers]
-      summary: Container stdout/stderr log file
+      summary: Read logs
       description: |
         Reads `logs/{id}.log` under the daemon data directory. With `plain=1` (default), JSONL
         lines are decoded to plain text. With `follow=1`, new lines are streamed until the client disconnects.
       operationId: containerLogs
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |
+            curl --unix-socket /run/nyxd/nyxd.sock \
+              -N \
+              'http://localhost/v1/containers/web/logs?tail=100&follow=1'
+        - lang: Shell
+          label: nyx
+          source: |
+            nyx logs -f --tail 100 web
       parameters:
         - name: id
           in: path
@@ -813,12 +1085,22 @@ paths:
   /v1/containers/{id}/inspect:
     get:
       tags: [containers]
-      summary: Low-level container details
+      summary: Inspect a container
       description: |
         Returns supervised container metadata (image, status, pid, env, mounts-related fields,
         resources, network) for `nyx inspect`. Accepts the same id forms as other container routes
         (canonical id, unambiguous prefix, or 12-char hex short id).
       operationId: inspectContainer
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |
+            curl --unix-socket /run/nyxd/nyxd.sock \
+              http://localhost/v1/containers/web/inspect
+        - lang: Shell
+          label: nyx
+          source: |
+            nyx inspect web
       parameters:
         - name: id
           in: path
@@ -842,13 +1124,23 @@ paths:
   /v1/containers/stats:
     get:
       tags: [containers]
-      summary: Container resource usage snapshot
+      summary: Resource usage
       description: |
         Returns one sample of CPU, memory, network I/O, block I/O and PIDs for supervised
         containers (cgroup v2 when available, otherwise `/proc`). The handler waits
         `interval_ms` between two samples so `cpu_percent` is meaningful.
         Used by `nyx stats` and `nyx compose stats` (the CLI polls this endpoint).
       operationId: containerStats
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |
+            curl --unix-socket /run/nyxd/nyxd.sock \
+              'http://localhost/v1/containers/stats?ids=web'
+        - lang: Shell
+          label: nyx
+          source: |
+            nyx stats --no-stream web
       parameters:
         - name: ids
           in: query
@@ -876,11 +1168,100 @@ paths:
         "503":
           description: Supervisor unavailable
 
+  /v1/containers/{id}/archive:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string}
+      - name: path
+        in: query
+        required: true
+        description: Absolute path in the container
+        schema: {type: string}
+    get:
+      tags: [containers]
+      summary: Copy files out
+      description: |
+        Copies a file or directory out of a running container.
+
+        A tar stream of `path`, its top-level entry named after the last element of `path`. Symlinks
+        are stored, not followed; symlinks along `path` resolve inside the container's root. Paths
+        under a bind mount read the mount's source.
+      operationId: containerArchiveGet
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |
+            curl --unix-socket /run/nyxd/nyxd.sock \
+              'http://localhost/v1/containers/web/archive?path=/etc/nginx/nginx.conf' | tar -x
+        - lang: Shell
+          label: nyx
+          source: |
+            nyx cp web:/etc/nginx/nginx.conf .
+      responses:
+        "200":
+          description: Tar stream
+          content:
+            application/x-tar:
+              schema: {type: string, format: binary}
+        "400": {description: "Relative path, kernel filesystem (/proc, /sys, /dev) or tmpfs mount"}
+        "404": {description: No such container, or no such path in it}
+        "409": {description: The container is not running}
+    put:
+      tags: [containers]
+      summary: Copy files in
+      description: |
+        Copies a tar stream into a running container.
+
+        When `path` is an existing directory, the archive is extracted into it. Otherwise it is
+        extracted into the parent with the archive's top-level entry renamed to the last element of
+        `path`. Every write stays inside the container; names starting with `.wh.` are ordinary files.
+        Ownership is taken from the archive.
+      operationId: containerArchivePut
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |
+            tar -c index.html | curl --unix-socket /run/nyxd/nyxd.sock \
+              -T - \
+              'http://localhost/v1/containers/web/archive?path=/usr/share/nginx/html'
+        - lang: Shell
+          label: nyx
+          source: |
+            nyx cp index.html web:/usr/share/nginx/html
+      parameters:
+        - name: raw
+          in: query
+          description: "1: extract the stream as is; `path` must be an existing directory"
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/x-tar:
+            schema: {type: string, format: binary}
+      responses:
+        "200": {description: Copied}
+        "400": {description: Invalid path or archive}
+        "404": {description: No such container, or no such parent directory}
+        "409": {description: The container is not running}
+
   /v1/images:
     get:
       tags: [images]
-      summary: List locally stored image references
+      summary: List images
+      description: The images in the local store, by reference.
       operationId: listImages
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |
+            curl --unix-socket /run/nyxd/nyxd.sock \
+              'http://localhost/v1/images?details=1'
+        - lang: Shell
+          label: nyx
+          source: |
+            nyx image ls
       parameters:
         - name: details
           in: query
@@ -893,6 +1274,7 @@ paths:
           description: Image ref list
           content:
             application/json:
+              example: {"images": ["nginx:alpine"], "details": [{"ref": "nginx:alpine", "id": "sha256:1ee6c31b82039c826580f846927c8a7150b5a7f828225f033abbef92b2e9c10a", "repository": "docker.io/library/nginx", "tag": "alpine", "digest": "sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8", "size": 28804217}]}
               schema:
                 $ref: "#/components/schemas/ImagesListResponse"
         "503":
@@ -901,9 +1283,18 @@ paths:
   /v1/images/inspect:
     get:
       tags: [images]
-      summary: Check that an image is in the local store
-      description: Used by `nyx compose up` to decide which `build:` services to build.
+      summary: Inspect an image
+      description: |
+        Checks that an image is in the local store.
+
+        Used by `nyx compose up` to decide which `build:` services to build.
       operationId: inspectImage
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |
+            curl --unix-socket /run/nyxd/nyxd.sock \
+              'http://localhost/v1/images/inspect?ref=nginx:alpine'
       parameters:
         - name: ref
           in: query
@@ -915,6 +1306,7 @@ paths:
           description: The image is present
           content:
             application/json:
+              example: {"ref": "nginx:alpine", "id": "sha256:1ee6c31b82039c826580f846927c8a7150b5a7f828225f033abbef92b2e9c10a"}
               schema:
                 type: object
                 properties:
@@ -933,12 +1325,26 @@ paths:
   /v1/images/remove:
     post:
       tags: [images]
-      summary: Remove local image metadata for a ref
+      summary: Remove an image
+      description: Removes an image from the local store, with the layers no other image uses.
       operationId: removeImage
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |
+            curl --unix-socket /run/nyxd/nyxd.sock \
+              -H 'Content-Type: application/json' \
+              -d '{"ref": "nginx:alpine"}' \
+              http://localhost/v1/images/remove
+        - lang: Shell
+          label: nyx
+          source: |
+            nyx image rm nginx:alpine
       requestBody:
         required: true
         content:
           application/json:
+            example: {"ref": "nginx:alpine"}
             schema:
               $ref: "#/components/schemas/ImageRemoveRequest"
       responses:
@@ -956,15 +1362,30 @@ paths:
   /v1/images/prune:
     post:
       tags: [images]
-      summary: Remove local image metadata not referenced by any supervised container
+      summary: Prune unused images
       description: |
+        Removes images that no supervised container uses.
+
         Uses in-memory supervisor container specs (`ContainerSpec.Image` strings) as the keep set.
         Does not delete content blobs under `blobs/sha256`.
       operationId: pruneImages
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |
+            curl --unix-socket /run/nyxd/nyxd.sock \
+              -H 'Content-Type: application/json' \
+              -d '{"dry_run": true}' \
+              http://localhost/v1/images/prune
+        - lang: Shell
+          label: nyx
+          source: |
+            nyx image prune --dry-run
       requestBody:
         required: false
         content:
           application/json:
+            example: {"dry_run": true}
             schema:
               $ref: "#/components/schemas/ImagePruneRequest"
       responses:
@@ -982,12 +1403,29 @@ paths:
   /v1/images/tag:
     post:
       tags: [images]
-      summary: Give a local image another reference
+      summary: Tag an image
+      description: Gives a local image another reference.
       operationId: tagImage
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |
+            curl --unix-socket /run/nyxd/nyxd.sock \
+              -H 'Content-Type: application/json' \
+              -d '{
+                "source": "nginx:alpine",
+                "target": "registry.example.com/team/web:1.0"
+              }' \
+              http://localhost/v1/images/tag
+        - lang: Shell
+          label: nyx
+          source: |
+            nyx tag nginx:alpine registry.example.com/team/web:1.0
       requestBody:
         required: true
         content:
           application/json:
+            example: {"source": "nginx:alpine", "target": "registry.example.com/team/web:1.0"}
             schema:
               $ref: "#/components/schemas/ImageTagRequest"
       responses:
@@ -1001,17 +1439,33 @@ paths:
   /v1/images/push:
     post:
       tags: [images]
-      summary: Push a local image to its registry
+      summary: Push an image
       description: |
+        Uploads a local image to its registry.
+
         Streams `application/x-ndjson` progress using the pull event shape: `begin`, one `blob` per blob
         (`cached: true` when the registry already has it), `blob_done`, `manifest`, then `done` (with `digest`)
         or `error`. Authentication follows the registry challenge (Bearer or Basic); loopback registries
         (localhost, 127.0.0.1, ::1) use plain HTTP. See docs/images.md.
       operationId: pushImage
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |
+            curl --unix-socket /run/nyxd/nyxd.sock \
+              -N \
+              -H 'Content-Type: application/json' \
+              -d '{"ref": "registry.example.com/team/web:1.0"}' \
+              http://localhost/v1/images/push
+        - lang: Shell
+          label: nyx
+          source: |
+            nyx push registry.example.com/team/web:1.0
       requestBody:
         required: true
         content:
           application/json:
+            example: {"ref": "registry.example.com/team/web:1.0"}
             schema:
               $ref: "#/components/schemas/ImagePushRequest"
       responses:
@@ -1029,10 +1483,21 @@ paths:
   /v1/images/save:
     get:
       tags: [images]
-      summary: Export images as an archive
+      summary: Export images
       description: |
         One tar with an OCI image layout plus a docker-archive manifest.json (loads with nyx, docker and podman).
       operationId: saveImages
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |
+            curl --unix-socket /run/nyxd/nyxd.sock \
+              -o nginx.tar \
+              'http://localhost/v1/images/save?ref=nginx:alpine'
+        - lang: Shell
+          label: nyx
+          source: |
+            nyx save -o nginx.tar nginx:alpine
       parameters:
         - name: ref
           in: query
@@ -1060,11 +1525,23 @@ paths:
   /v1/images/load:
     post:
       tags: [images]
-      summary: Import images from an archive
+      summary: Import images
       description: |
         Accepts archives from nyx save, docker save (any version) and podman save, optionally gzip-compressed.
         Every blob is verified against its digest.
       operationId: loadImages
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |
+            curl --unix-socket /run/nyxd/nyxd.sock \
+              -X POST \
+              -T nginx.tar \
+              http://localhost/v1/images/load
+        - lang: Shell
+          label: nyx
+          source: |
+            nyx load -i nginx.tar
       requestBody:
         required: true
         content:
@@ -1085,7 +1562,7 @@ paths:
   /v1/build:
     post:
       tags: [images]
-      summary: Build an image from a Dockerfile
+      summary: Build an image
       description: |
         The request body is the build context as a tar archive (optionally gzip-compressed).
         `nyx build` creates it from a directory, honouring `.dockerignore`.
@@ -1097,6 +1574,19 @@ paths:
         RUN steps execute in the container sandbox (same seccomp, capabilities, and user
         namespace when rootless) with the host network. See docs/build.md.
       operationId: buildImage
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |
+            tar -c . | curl --unix-socket /run/nyxd/nyxd.sock \
+              -N \
+              -X POST \
+              -T - \
+              'http://localhost/v1/build?t=myapp:1.0'
+        - lang: Shell
+          label: nyx
+          source: |
+            nyx build -t myapp:1.0 .
       parameters:
         - name: t
           in: query

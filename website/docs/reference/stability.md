@@ -8,7 +8,7 @@ add features; patch releases (1.0.1) only fix bugs and security issues.
 
 ### HTTP API (`/v1`)
 
-The control API on the Unix socket, as described in [openapi.yaml](/docs/reference/api-reference)
+The control API on the Unix socket, as described in [openapi.yaml](/docs/reference/api)
 (`/v1/containers…`, `/v1/compose…`, `/v1/images…`, `/v1/build`, `/v1/ping`, `/v1/version`).
 
 - Routes, request fields and response fields are not removed or renamed, and do not change type

@@ -175,7 +175,7 @@ major distribution.
 ## Daemon and API
 
 - [x] **HTTP API on a Unix socket** — containers, Compose, images, build, push, save/load; OpenAPI
-      in [API reference](/docs/reference/api-reference).
+      in [API reference](/docs/reference/api).
 - [x] **`nyx stats` / `nyx inspect`** — live resource usage (`GET /v1/containers/stats`) and
       low-level inspect (`GET /v1/containers/{id}/inspect`), docker/podman-like CLI.
 - [x] **Service files** for systemd (system and user), OpenRC, runit and SysV, set up by
@@ -184,6 +184,12 @@ major distribution.
 - [ ] **Exec errors** — a failed exec can start with `200` and report the error in the stream.
 - [ ] **API examples** — small Go, Python and curl clients kept in sync with the OpenAPI file.
 - [ ] **Web UI** for containers, stacks, logs and metrics.
+
+## Kubernetes
+
+- [~] **CRI server** — `nyxd-cri`, a separate module in [`cri/`](https://github.com/zrougamed/nyxd/blob/main/cri/README.md): image service,
+      version and status. The node reports not ready.
+- [ ] **Pods** — sandboxes, CNI, containers, CRI logs, exec / attach / port-forward, stats.
 
 ## macOS and Windows
 
