@@ -1,6 +1,7 @@
 package control
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -46,5 +47,38 @@ func TestHandleImageInspect(t *testing.T) {
 	}
 	if code, body := inspect(s, "app:1"); code != http.StatusOK || !strings.Contains(body, digest) {
 		t.Errorf("app:1: %d %s", code, body)
+	}
+
+	list := func(query string) string {
+		rec := httptest.NewRecorder()
+		s.handleImagesList(rec, httptest.NewRequest(http.MethodGet, "/v1/images"+query, nil))
+		return strings.TrimSpace(rec.Body.String())
+	}
+	if got := list(""); got != `{"images":["app:1"]}` {
+		t.Errorf("list: %s", got)
+	}
+	want := fmt.Sprintf(`{"details":[{"ref":"app:1","id":%q,"repository":"docker.io/library/app","tag":"1","size":%d}],"images":["app:1"]}`, digest, len(data))
+	if got := list("?details=1"); got != want {
+		t.Errorf("details: %s\nwant %s", got, want)
+	}
+}
+
+func TestImagePullAcceptsLargeTokens(t *testing.T) {
+	store, err := image.NewStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &Server{store: store}
+	pull := func(n int) string {
+		rec := httptest.NewRecorder()
+		body := fmt.Sprintf(`{"username":"AWS","password":%q,"ref":" "}`, strings.Repeat("x", n))
+		s.handleImagePull(rec, httptest.NewRequest(http.MethodPost, "/v1/images/pull", strings.NewReader(body)))
+		return rec.Body.String()
+	}
+	if got := pull(8 << 10); !strings.Contains(got, "missing ref") {
+		t.Errorf("8 KiB token: %s", got)
+	}
+	if got := pull(maxPullBody); !strings.Contains(got, "unexpected EOF") {
+		t.Errorf("oversized body: %s", got)
 	}
 }

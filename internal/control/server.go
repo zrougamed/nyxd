@@ -453,6 +453,9 @@ func (s *Server) handleContainerRemove(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "id": id})
 }
 
+// maxPullBody leaves room for registry tokens, which can be several KiB each.
+const maxPullBody = 64 << 10
+
 type pullRequest struct {
 	Ref      string `json:"ref"`
 	Stream   bool   `json:"stream,omitempty"`
@@ -469,7 +472,7 @@ func (s *Server) handleImagePull(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body pullRequest
-	if err := json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&body); err != nil {
+	if err := json.NewDecoder(io.LimitReader(r.Body, maxPullBody)).Decode(&body); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}

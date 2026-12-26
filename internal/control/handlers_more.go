@@ -196,6 +196,20 @@ func (s *Server) handleImagesList(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "image store not available", http.StatusServiceUnavailable)
 		return
 	}
+	if r.URL.Query().Get("details") == "1" {
+		details, err := s.store.ListDetails()
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		refs := make([]string, len(details))
+		for i, d := range details {
+			refs[i] = d.Ref
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{"images": refs, "details": details})
+		return
+	}
 	refs, err := s.store.ListImageRefs()
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)

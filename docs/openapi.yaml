@@ -881,6 +881,13 @@ paths:
       tags: [images]
       summary: List locally stored image references
       operationId: listImages
+      parameters:
+        - name: details
+          in: query
+          description: "`1` adds `details`: ID, normalized name, digest, size and user of each image"
+          schema:
+            type: string
+            enum: ["1"]
       responses:
         "200":
           description: Image ref list
@@ -1502,6 +1509,38 @@ components:
           type: array
           items:
             type: string
+        details:
+          type: array
+          description: Only with `details=1`
+          items:
+            $ref: "#/components/schemas/ImageDetails"
+
+    ImageDetails:
+      type: object
+      required: [ref, id, repository, size]
+      properties:
+        ref:
+          type: string
+          description: Reference as it was pulled or tagged
+        id:
+          type: string
+          description: Config digest (`sha256:...`)
+        repository:
+          type: string
+          description: Normalized name, e.g. `docker.io/library/busybox`
+        tag:
+          type: string
+          description: Absent for an image pulled by digest
+        digest:
+          type: string
+          description: Digest served by the registry at the last pull; absent for built or loaded images
+        size:
+          type: integer
+          format: int64
+          description: Compressed size of the layers and the config, in bytes
+        user:
+          type: string
+          description: "`USER` of the image config"
 
     ImageRemoveRequest:
       type: object
