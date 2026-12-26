@@ -54,7 +54,9 @@ const config: Config = {
     ],
   ],
 
-  themes: ['docusaurus-theme-openapi-docs'],
+  markdown: {mermaid: true},
+
+  themes: ['docusaurus-theme-openapi-docs', '@docusaurus/theme-mermaid'],
 
   plugins: [
     './plugins/api-index.ts',
@@ -163,6 +165,7 @@ const config: Config = {
       ],
       copyright: `Copyright © ${new Date().getFullYear()} nyxd contributors. Built with Docusaurus.`,
     },
+    mermaid: {theme: {light: 'neutral', dark: 'dark'}},
     prism: {
       theme: prismThemes.github,
       darkTheme: prismThemes.dracula,

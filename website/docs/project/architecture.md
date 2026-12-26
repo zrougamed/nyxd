@@ -1,6 +1,7 @@
 # Architecture
 
-This page explains how `nyxd` is structured so new contributors can quickly map commands, APIs, and runtime behavior to source code.
+The parts of nyxd and where their source is. [Architecture diagrams](/docs/project/architecture-diagram-kit) shows how
+they connect.
 
 ## System context
 
@@ -13,9 +14,7 @@ At runtime, the system has these actors:
 - OCI registries provide image manifests and layer blobs.
 - Linux kernel features provide namespaces, cgroups, overlayfs, nftables, and veth.
 
-The design goal is a minimal stack: no Docker, no Podman, no containerd.
-
-## High-level architecture
+## Components
 
 ### 1) Daemon entrypoint
 
@@ -32,7 +31,7 @@ The design goal is a minimal stack: no Docker, no Podman, no containerd.
 - `internal/control/server.go`
 - Exposes `/v1/*` routes for run, pull, exec, logs, compose, image and container operations.
 
-### 4) Supervisor (core orchestrator)
+### 4) Supervisor
 
 - `internal/supervisor/supervisor.go`
 - Owns container start/stop/remove, restart policy behavior, health integration, and lifecycle supervision.
@@ -120,13 +119,7 @@ Under the daemon base directory (default `/var/lib/nyxd`):
 - `supervisor/exited/`: settings of exited containers, kept until `nyx rm`
 - `run/crun/`: runtime state root
 - `logs/<id>.log`: JSONL container logs
+- `volumes/`: named volumes
+- `build/`: build cache
 
-This keeps state simple and inspectable without introducing a separate database.
-
-## Design properties
-
-- Small and explicit component boundaries.
-- Linux-first implementation.
-- Runtime backend abstraction for networking modes.
-- Control plane remains local-first (Unix socket).
-- Supervisor-centric lifecycle and recovery semantics.
+There is no separate database.

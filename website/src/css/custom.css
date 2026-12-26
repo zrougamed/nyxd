@@ -245,3 +245,13 @@ th {
 .apiSamples pre code {
   font-size: 0.8rem;
 }
+
+/* Diagrams keep readable text on small screens and scroll sideways. */
+.docusaurus-mermaid-container {
+  overflow-x: auto;
+}
+@media (max-width: 996px) {
+  .docusaurus-mermaid-container > svg {
+    min-width: 760px;
+  }
+}
