@@ -77,12 +77,12 @@ func dialWSL(distro string) (net.Conn, error) {
 	if err != nil {
 		return nil, err
 	}
-	var stderr strings.Builder
-	cmd.Stderr = &limitedWriter{w: &stderr, n: 4096}
+	stderr := &headBuffer{max: stderrMax}
+	cmd.Stderr = stderr
 	if err := cmd.Start(); err != nil {
 		return nil, fmt.Errorf("start %s: %w (is WSL installed? see nyx machine init)", wslExe(), err)
 	}
-	return &pipeConn{cmd: cmd, r: stdout, w: stdin, stderr: &stderr, label: "wsl"}, nil
+	return &pipeConn{cmd: cmd, r: stdout, w: stdin, stderr: stderr, label: "wsl"}, nil
 }
 
 // sshExe is the ssh client; NYX_SSH overrides it (tests, custom installs).
@@ -147,12 +147,12 @@ func dialSSH(endpoint string) (net.Conn, error) {
 	if err != nil {
 		return nil, err
 	}
-	var stderr strings.Builder
-	cmd.Stderr = &limitedWriter{w: &stderr, n: 4096}
+	stderr := &headBuffer{max: stderrMax}
+	cmd.Stderr = stderr
 	if err := cmd.Start(); err != nil {
 		return nil, fmt.Errorf("start %s: %w (is an OpenSSH client installed?)", sshExe(), err)
 	}
-	return &pipeConn{cmd: cmd, r: stdout, w: stdin, stderr: &stderr, label: "ssh"}, nil
+	return &pipeConn{cmd: cmd, r: stdout, w: stdin, stderr: stderr, label: "ssh"}, nil
 }
 
 // pipeConn is a net.Conn over a child process's stdin/stdout.
@@ -160,17 +160,56 @@ type pipeConn struct {
 	cmd    *exec.Cmd
 	r      io.ReadCloser
 	w      io.WriteCloser
-	stderr *strings.Builder
+	stderr *headBuffer
 	label  string // transport, for messages: wsl, ssh
 	once   sync.Once
+
+	waitOnce sync.Once
+	exited   chan struct{}
+
+	mu     sync.Mutex
+	endErr error // what Read returned at EOF; reaping the child closes r
+}
+
+const (
+	stderrMax = 4096
+	// stderrWait bounds the wait for the child's last words after it closed
+	// stdout. A process it left behind can hold stderr open for much longer.
+	stderrWait = time.Second
+)
+
+// wait reaps the child once and returns a channel closed when it is gone and
+// its stderr is fully copied. It must not be called while stdout is in use.
+func (c *pipeConn) wait() <-chan struct{} {
+	c.waitOnce.Do(func() {
+		c.exited = make(chan struct{})
+		go func() { _ = c.cmd.Wait(); close(c.exited) }()
+	})
+	return c.exited
 }
 
 func (c *pipeConn) Read(p []byte) (int, error) {
-	n, err := c.r.Read(p)
-	if err == io.EOF && n == 0 && c.stderr.Len() > 0 {
-		return 0, fmt.Errorf("nyxd (%s): %s", c.label, strings.TrimSpace(c.stderr.String()))
+	c.mu.Lock()
+	end := c.endErr
+	c.mu.Unlock()
+	if end != nil {
+		return 0, end
 	}
-	return n, err
+	n, err := c.r.Read(p)
+	if err != io.EOF || n > 0 {
+		return n, err
+	}
+	select {
+	case <-c.wait():
+	case <-time.After(stderrWait):
+	}
+	if msg := strings.TrimSpace(c.stderr.String()); msg != "" {
+		err = fmt.Errorf("nyxd (%s): %s", c.label, msg)
+	}
+	c.mu.Lock()
+	c.endErr = err
+	c.mu.Unlock()
+	return 0, err
 }
 
 func (c *pipeConn) Write(p []byte) (int, error) { return c.w.Write(p) }
@@ -178,8 +217,7 @@ func (c *pipeConn) Write(p []byte) (int, error) { return c.w.Write(p) }
 func (c *pipeConn) Close() error {
 	c.once.Do(func() {
 		_ = c.w.Close()
-		done := make(chan struct{})
-		go func() { _ = c.cmd.Wait(); close(done) }()
+		done := c.wait()
 		select {
 		case <-done:
 		case <-time.After(2 * time.Second):
@@ -201,22 +239,25 @@ func (c *pipeConn) SetDeadline(time.Time) error      { return nil }
 func (c *pipeConn) SetReadDeadline(time.Time) error  { return nil }
 func (c *pipeConn) SetWriteDeadline(time.Time) error { return nil }
 
-type limitedWriter struct {
-	w io.Writer
-	n int
+// headBuffer keeps the first max bytes written to it. os/exec writes it from
+// its own goroutine while Read looks at it.
+type headBuffer struct {
+	mu  sync.Mutex
+	buf []byte
+	max int
 }
 
-func (l *limitedWriter) Write(p []byte) (int, error) {
-	if l.n <= 0 {
-		return len(p), nil
-	}
-	q := p
-	if len(q) > l.n {
-		q = q[:l.n]
-	}
-	l.n -= len(q)
-	_, _ = l.w.Write(q)
+func (b *headBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.buf = append(b.buf, p[:min(len(p), b.max-len(b.buf))]...)
 	return len(p), nil
+}
+
+func (b *headBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return string(b.buf)
 }
 
 // daemonPath converts a client-side path for the daemon. For a wsl://
