@@ -1,6 +1,7 @@
 package main
 
 import (
+	"io"
 	"net/http"
 	"os"
 	"os/exec"
@@ -9,6 +10,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestSSHCommand(t *testing.T) {
@@ -123,5 +125,53 @@ eval "$*"
 	t.Setenv("NYX_SSH", filepath.Join(bin, "no-such-ssh"))
 	if err := run([]string{"-H", "ssh://box", "ping"}); err == nil || !strings.Contains(err.Error(), "OpenSSH client") {
 		t.Fatalf("missing ssh: %v", err)
+	}
+}
+
+// The child closes stdout before it explains itself on stderr: the reader
+// still gets the explanation, not a bare EOF.
+func TestPipeConnReportsLateStderr(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("needs /bin/sh")
+	}
+	fake := filepath.Join(t.TempDir(), "fake-ssh")
+	if err := os.WriteFile(fake, []byte("#!/bin/sh\nexec >&-\nsleep 0.1\necho too late >&2\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("NYX_SSH", fake)
+	c, err := dialSSH("ssh://box")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	for range 2 {
+		if _, err := c.Read(make([]byte, 1)); err == nil || err == io.EOF || err.Error() != "nyxd (ssh): too late" {
+			t.Fatalf("read: %v", err)
+		}
+	}
+}
+
+// ssh with ControlPersist leaves a master behind that holds stderr open:
+// neither Read nor Close waits for it.
+func TestPipeConnIgnoresBackgroundProcess(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("needs /bin/sh")
+	}
+	fake := filepath.Join(t.TempDir(), "fake-ssh")
+	if err := os.WriteFile(fake, []byte("#!/bin/sh\necho refused >&2\nsleep 20 >/dev/null &\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("NYX_SSH", fake)
+	start := time.Now()
+	c, err := dialSSH("ssh://box")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Read(make([]byte, 1)); err == nil || err.Error() != "nyxd (ssh): refused" {
+		t.Errorf("read: %v", err)
+	}
+	_ = c.Close()
+	if d := time.Since(start); d > 10*time.Second {
+		t.Errorf("waited %s for a background process", d)
 	}
 }

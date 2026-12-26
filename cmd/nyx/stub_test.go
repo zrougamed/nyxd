@@ -273,13 +273,12 @@ func TestHelpers(t *testing.T) {
 	if _, err := dialWSL("nyx"); err == nil || !strings.Contains(err.Error(), "is WSL installed") {
 		t.Errorf("missing wsl.exe: %v", err)
 	}
-	var sb strings.Builder
-	lw := &limitedWriter{w: &sb, n: 3}
-	if n, _ := lw.Write([]byte("hello")); n != 5 || sb.String() != "hel" {
-		t.Error("limitedWriter truncates")
+	hb := &headBuffer{max: 3}
+	if n, _ := hb.Write([]byte("hello")); n != 5 || hb.String() != "hel" {
+		t.Error("headBuffer truncates")
 	}
-	if n, _ := lw.Write([]byte("more")); n != 4 || sb.String() != "hel" {
-		t.Error("limitedWriter after limit")
+	if n, _ := hb.Write([]byte("more")); n != 4 || hb.String() != "hel" {
+		t.Error("headBuffer after limit")
 	}
 	if humanSize(3<<30) == "" || shortDigest("short") != "short" {
 		t.Error("humanSize/shortDigest")
