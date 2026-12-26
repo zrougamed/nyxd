@@ -17,6 +17,11 @@ no Docker, Podman or containerd. `nyx` is its command-line client.
 - Image pull, build, push, save and load.
 - Health checks (exec, HTTP, TCP), logs, metrics and an HTTP API on a Unix socket.
 
+## Compared with Docker
+
+In the [benchmarks](/docs/project/benchmarks), nyxd starts a container twice as fast as Docker, serves 13% more requests
+and uses 87% less memory when idle. Docker has the lower 99th percentile latency: 6 ms against 8 ms.
+
 ## Start here
 
 - Installation: [Install nyxd](/docs/getting-started/install)

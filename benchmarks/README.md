@@ -3,7 +3,22 @@
 The same nginx workload on three identical Alpine Linux 3.23 virtual machines, one with Docker, one with Podman and
 one with nyxd. All three engines ran as root with their default settings. Measured on 2026-12-26 with nyxd 1.5.0.
 
-## Results
+## nyxd and Docker
+
+nyxd is ahead of Docker in 11 of the 13 measurements, level in one and behind in one.
+
+| Measurement | Docker | nyxd | Difference |
+|-------------|-------:|-----:|------------|
+| Start a container until it answers HTTP 200 | 209 ms | **98 ms** | 2.1 times as fast |
+| Run a short command | 250 ms | **73 ms** | 3.4 times as fast |
+| Pull the image | 1.38 s | **0.94 s** | 1.5 times as fast |
+| Requests per second | 31,978 | **36,225** | 13% more |
+| Engine memory, no container | 148 MiB | **19 MiB** | 87% less |
+| Installed packages | 265 MiB | **19 MiB** | 93% less |
+| Disk used by the nginx image and engine data | 85.5 MiB | 85.1 MiB | level |
+| Latency, 99th percentile | **6.0 ms** | 8.0 ms | 2 ms slower |
+
+## All results
 
 Lower is better, except for requests per second. The best value in each row is bold.
 

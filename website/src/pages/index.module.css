@@ -351,6 +351,48 @@
 
 .featureCard:hover .featureMeta { text-decoration: underline; }
 
+/* ─── Comparison section ─────────────────────────────────────────────────── */
+.comparison {
+  padding: 0 0 5rem;
+}
+
+.comparisonTable {
+  display: table;
+  width: 100%;
+  max-width: 48rem;
+  margin: 0 auto 1rem;
+}
+
+.comparisonTable th,
+.comparisonTable td {
+  text-align: right;
+}
+
+.comparisonTable th:first-child {
+  text-align: left;
+}
+
+.comparisonTable tbody th {
+  font-weight: 400;
+  font-size: inherit;
+  letter-spacing: normal;
+  text-transform: none;
+  background: transparent;
+}
+
+.comparisonTable td {
+  white-space: nowrap;
+}
+
+.comparisonBest {
+  font-weight: 700;
+}
+
+.comparisonNote {
+  max-width: 48rem;
+  margin: 0 auto;
+}
+
 /* ─── CTA section ────────────────────────────────────────────────────────── */
 .cta {
   padding: 4rem 0;
