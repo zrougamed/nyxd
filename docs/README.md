@@ -1,5 +1,22 @@
 # nyxd documentation
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../assets/readme/nyxd-banner-dark.svg">
+    <img alt="nyxd: minimal OCI orchestration for Linux, built around crun" src="../assets/readme/nyxd-banner-light.svg" width="100%">
+  </picture>
+</p>
+
+<p align="center">
+  <a href="https://nyxd.io"><img src="https://img.shields.io/badge/website-nyxd.io-1f8a3b?style=flat-square" alt="Website: nyxd.io"></a>
+  <a href="https://github.com/zrougamed/nyxd/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/zrougamed/nyxd/ci.yml?branch=main&amp;style=flat-square&amp;label=CI" alt="CI status"></a>
+  <a href="https://github.com/zrougamed/nyxd/releases/latest"><img src="https://img.shields.io/github/v/release/zrougamed/nyxd?style=flat-square&amp;color=1f8a3b" alt="Latest release"></a>
+  <a href="../go.mod"><img src="https://img.shields.io/github/go-mod/go-version/zrougamed/nyxd?style=flat-square&amp;color=1f8a3b" alt="Go version"></a>
+  <a href="../LICENSE"><img src="https://img.shields.io/badge/license-PolyForm%20Noncommercial-1f8a3b?style=flat-square" alt="License: PolyForm Noncommercial 1.0.0"></a>
+  <a href="packaging.md#verifying-downloads-users"><img src="https://img.shields.io/badge/SLSA-level%203-1f8a3b?style=flat-square" alt="SLSA build level 3"></a>
+  <a href="../SECURITY.md"><img src="https://img.shields.io/badge/security-policy-1f8a3b?style=flat-square" alt="Security policy"></a>
+</p>
+
 | Doc | Purpose |
 |-----|---------|
 | [INSTALL.md](INSTALL.md) | Linux install, systemd, cross-build |
