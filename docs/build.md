@@ -68,23 +68,23 @@ Cache records live in `{baseDir}/build/cache/`; layers are ordinary blobs in the
 
 ## Supported Dockerfile syntax
 
-| Instruction | Support |
-|-------------|---------|
-| `FROM image [AS name]` | ✅ registry images (pulled on demand), earlier stages by name or index, `scratch`. `--platform` only for the host architecture. |
-| `RUN` | ✅ shell and exec form, `--network=default\|host`. ❌ `--mount` (cache, secret, bind), heredocs |
-| `COPY` | ✅ files, directories (contents), wildcards, `--from=stage\|image`, `--chown=user:group` (names resolved in the image), `--chmod=0755`, `--link` (accepted). ❌ `--parents`, `--exclude` |
-| `ADD` | ✅ everything `COPY` does (except `--from`), local tar archives (gzip, bzip2, plain) extracted, `http(s)://` URLs with optional `--checksum=sha256:...`. ❌ git URLs, xz archives |
-| `ARG` | ✅ before `FROM` (usable in `FROM` lines) and per stage, defaults, `--build-arg` |
-| `ENV`, `LABEL` | ✅ `k=v` pairs and the legacy `ENV k v` form |
-| `WORKDIR`, `USER`, `EXPOSE`, `VOLUME`, `STOPSIGNAL`, `SHELL` | ✅ `WORKDIR` and `VOLUME` create their paths; `COPY`/`ADD` destinations of `.` / `/.` are directories |
-| `CMD`, `ENTRYPOINT` | ✅ exec and shell form; a new `ENTRYPOINT` resets an inherited `CMD` |
-| `HEALTHCHECK` | ✅ `CMD` / `NONE`, `--interval`, `--timeout`, `--start-period`, `--retries` (stored in the image config) |
-| `ONBUILD` | stored in the image; triggers from a base image are **not** executed (a warning is printed) |
-| `MAINTAINER` | ✅ converted to a `maintainer` label |
-| Parser directives | ✅ `# escape=`; `# syntax=` is ignored |
-| Variables | ✅ `$VAR`, `${VAR}`, `${VAR:-default}`, `${VAR-default}`, `${VAR:+alt}`, `${VAR+alt}`, quotes and escapes |
+| Instruction | Supported | Not supported |
+|-------------|-----------|---------------|
+| `FROM image [AS name]` | registry images (pulled on demand), earlier stages by name or index, `scratch`, `--platform` for the host architecture | `--platform` for another architecture |
+| `RUN` | shell and exec form, `--network=default\|host` | `--mount` (cache, secret, bind), heredocs |
+| `COPY` | files, directories (contents), wildcards, `--from=stage\|image`, `--chown=user:group` (names resolved in the image), `--chmod=0755`, `--link` (accepted) | `--parents`, `--exclude` |
+| `ADD` | everything `COPY` does (except `--from`), local tar archives (gzip, bzip2, plain) extracted, `http(s)://` URLs with optional `--checksum=sha256:...` | git URLs, xz archives |
+| `ARG` | before `FROM` (usable in `FROM` lines) and per stage, defaults, `--build-arg` | |
+| `ENV`, `LABEL` | `k=v` pairs and the legacy `ENV k v` form | |
+| `WORKDIR`, `USER`, `EXPOSE`, `VOLUME`, `STOPSIGNAL`, `SHELL` | `WORKDIR` and `VOLUME` create their paths; `COPY`/`ADD` destinations of `.` / `/.` are directories | |
+| `CMD`, `ENTRYPOINT` | exec and shell form; a new `ENTRYPOINT` resets an inherited `CMD` | |
+| `HEALTHCHECK` | `CMD` / `NONE`, `--interval`, `--timeout`, `--start-period`, `--retries` (stored in the image config) | |
+| `ONBUILD` | stored in the image | triggers from a base image are not executed (a warning is printed) |
+| `MAINTAINER` | converted to a `maintainer` label | |
+| Parser directives | `# escape=` | `# syntax=` is ignored |
+| Variables | `$VAR`, `${VAR}`, `${VAR:-default}`, `${VAR-default}`, `${VAR:+alt}`, `${VAR+alt}`, quotes and escapes | |
 
-Unsupported features fail the build with a clear message (for example `RUN: --mount is not supported yet`), never
+Unsupported features fail the build with a message (for example `RUN: --mount is not supported yet`), never
 silently.
 
 ## Security
@@ -102,16 +102,17 @@ silently.
 
 ## Image USER at run time
 
-`nyx run` now honours the image `USER` (name or `uid[:gid]`, resolved against the image's `/etc/passwd` and
-`/etc/group`), like Docker. An explicit user (API / compose `user:`) still wins. If the user does not exist in the
+`nyx run` uses the image `USER` (name or `uid[:gid]`, resolved against the image's `/etc/passwd` and
+`/etc/group`), as Docker does. An explicit user (API or Compose `user:`) takes precedence. If the user does not exist in the
 image, the container fails to start with `unable to find user ...`.
 
-## Limits and roadmap
+## Limits
 
-- `RUN --mount=type=cache|secret|bind` and heredocs are planned next.
-- Builds are linear per stage (no parallel stage execution yet).
-- Image IDs change on every rebuild (history timestamps); reproducible IDs (`SOURCE_DATE_EPOCH`) are planned.
-- To move built images, use `nyx tag` / `nyx push` / `nyx save` / `nyx load` (see the images page).
+- No `RUN --mount=type=cache|secret|bind` and no heredocs.
+- Stages build one after the other.
+- Image IDs change on every rebuild, because the image history has timestamps.
+- The [roadmap](ROADMAP.md) lists what is planned.
+- To move built images, use `nyx tag` / `nyx push` / `nyx save` / `nyx load` (see [Sharing images](images.md)).
 
 ## Testing
 

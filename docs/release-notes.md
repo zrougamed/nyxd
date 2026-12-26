@@ -1,7 +1,5 @@
 # Release notes
 
-## Unreleased
-
 ## 1.5.0
 
 Security fixes for image IDs and for images pinned by digest, and the first part of Kubernetes

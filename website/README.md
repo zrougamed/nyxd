@@ -1,41 +1,21 @@
-# Website
+# nyxd.io
 
-This website is built using [Docusaurus](https://docusaurus.io/), a modern static website generator.
-
-## Installation
-
-```bash
-yarn
-```
-
-## Local Development
+The source of <https://nyxd.io>, built with [Docusaurus](https://docusaurus.io/). It needs Node.js 20 or later
+and [Bun](https://bun.sh).
 
 ```bash
-yarn start
+bun install
+bun run start        # local server with live reload
+bun run typecheck
+bun run build        # output in build/; fails on broken links
 ```
 
-This command starts a local development server and opens up a browser window. Most changes are reflected live without having to restart the server.
-
-## Build
+The API pages in `docs/reference/api` are generated. After changing `docs/openapi.yaml` in the repository root:
 
 ```bash
-yarn build
+cp ../docs/openapi.yaml static/openapi.yaml
+bun run docusaurus clean-api-docs nyxd -p openapi
+bun run docusaurus gen-api-docs nyxd -p openapi
 ```
 
-This command generates static content into the `build` directory and can be served using any static contents hosting service.
-
-## Deployment
-
-Using SSH:
-
-```bash
-USE_SSH=true yarn deploy
-```
-
-Not using SSH:
-
-```bash
-GIT_USER=<Your GitHub username> yarn deploy
-```
-
-If you are using GitHub pages for hosting, this command is a convenient way to build the website and push to the `gh-pages` branch.
+The **Website** workflow builds every pull request and publishes `main` to GitHub Pages.

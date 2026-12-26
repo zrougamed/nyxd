@@ -13,7 +13,7 @@ info:
 
     Replace `/run/nyxd/nyxd.sock` with your socket path or `NYXD_SOCKET` / `nyx -socket`.
 
-    **Authentication:** none today (local trust). Socket permissions are typically `0660`.
+    **Authentication:** none. Access is controlled by the permissions of the socket, `0660` by default.
 
     **Errors:** many routes use `text/plain` bodies from `http.Error`; JSON endpoints return `application/json` on success.
   version: "1.0.0"
@@ -454,7 +454,7 @@ paths:
               $ref: "#/components/schemas/PullRequest"
       responses:
         "200":
-          description: Success — either one JSON document or NDJSON stream
+          description: "Success: either one JSON document or NDJSON stream"
           content:
             application/json:
               example: {"ok": true, "ref": "nginx:alpine", "config": {"os": "linux", "architecture": "amd64", "entrypoint": ["/docker-entrypoint.sh"], "cmd": ["nginx", "-g", "daemon off;"], "working_dir": "/", "env_len": 7}}
@@ -699,7 +699,7 @@ paths:
               $ref: "#/components/schemas/ComposeProjectRequest"
       responses:
         "200":
-          description: Stop completed (per-service errors are not partial — all-or-nothing when a stop fails)
+          description: Stop completed (a service that fails to stop ends the request; services stopped before it stay stopped)
           content:
             application/json:
               schema:
@@ -836,7 +836,7 @@ paths:
       summary: Restart a container
       description: |
         Stops a running container (as `stop`, SIGKILL after `t` seconds when given) and starts it
-        again with the same settings. An exited container is just started.
+        again with the same settings. An exited container is started.
       operationId: restartContainer
       x-codeSamples:
         - lang: Shell
@@ -929,8 +929,8 @@ paths:
         The HTTP connection stays open until the exec completes.
 
         Body variants:
-        - `application/json` — `ExecRequest` only (stdin closed).
-        - `application/x-nyxd-exec+v1` — first line is JSON `ExecRequest` (`argv`, optional `tty`, optional `rows`/`cols`);
+        - `application/json`: `ExecRequest` only (stdin closed).
+        - `application/x-nyxd-exec+v1`: first line is JSON `ExecRequest` (`argv`, optional `tty`, optional `rows`/`cols`);
           remaining bytes stream to `crun exec` stdin (`nyx exec -i`).
       operationId: execInContainer
       x-codeSamples:
@@ -2324,13 +2324,13 @@ components:
           type: array
           items:
             type: string
-          description: Required for `exec` — argv inside the container (`crun exec`).
+          description: "For `exec`, required: argv inside the container (`crun exec`)."
         url:
           type: string
-          description: Required for `http` — GET target expecting 2xx.
+          description: "For `http`, required: GET target expecting 2xx."
         address:
           type: string
-          description: Required for `tcp` — host:port to dial.
+          description: "For `tcp`, required: host:port to dial."
         interval:
           type: string
           description: Go duration string for background checks (e.g. `30s`).

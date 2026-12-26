@@ -1,8 +1,8 @@
 # Using nyxd and nyx
 
-## nyx CLI (recommended)
+## nyx CLI
 
-Install **`nyx`** next to **`nyxd`** (`make build-nyx`). It talks to the daemon over the Unix socket (default `/run/nyxd/nyxd.sock`, override with `-socket` or `NYXD_SOCKET`; a remote daemon with `--host ssh://...`, see below). To use **`nyx` as a normal user** (no `sudo`), run **`nyxd --socket-group=…`** and add your user to that POSIX group — see **[Install](/docs/getting-started/install)** (`Use nyx without sudo`, `Install to /usr/bin`).
+Install **`nyx`** next to **`nyxd`** (`make build-nyx`). It talks to the daemon over the Unix socket (default `/run/nyxd/nyxd.sock`, override with `-socket` or `NYXD_SOCKET`; a remote daemon with `--host ssh://...`, see below). To use **`nyx` as a normal user** (no `sudo`), run **`nyxd --socket-group=…`** and add your user to that group: see [Install](/docs/getting-started/install).
 
 ```bash
 nyx ping
@@ -15,7 +15,7 @@ sudo nyx pull nginx:alpine
 # Private registry (optional; same fields as POST /v1/images/pull JSON)
 sudo nyx pull --username "$USER" --password "$TOKEN" registry.example.com/myapp:1.0
 
-# Run — foreground prints container id, then streams logs; Ctrl+C sends SIGKILL (POST /v1/containers/{id}/kill)
+# Run in the foreground: streams the container's output; Ctrl+C kills the container
 sudo nyx run nginx:alpine
 
 # Command after the image, like docker run ("--" before it is optional)
@@ -88,7 +88,7 @@ sudo nyx exec <id> -- sh -c 'hostname'
 
 ## Remote daemon over SSH
 
-`nyx` can drive a `nyxd` on another machine (a Pi in the closet, a NAS) over SSH, without
+`nyx` can drive a `nyxd` on another machine over SSH, without
 any TCP listener on the daemon:
 
 ```bash
@@ -102,7 +102,7 @@ nyx -H ssh://pi@nas/run/user/1000/nyxd/nyxd.sock ps   # a rootless daemon's sock
   `ControlMaster` / `ControlPersist` entry in `~/.ssh/config` saves the SSH handshake on every command.
 - Without a socket path, the remote side uses the remote user's rootless daemon
   (`$XDG_RUNTIME_DIR/nyxd/nyxd.sock`) when it is running, else `/run/nyxd/nyxd.sock`. The remote user
-  needs access to that socket (the `nyx` group, see [INSTALL.md](/docs/getting-started/install)) and `nyxd` in `PATH`.
+  needs access to that socket (the `nyx` group, see [Install](/docs/getting-started/install)) and `nyxd` in `PATH`.
 - `-H` / `--host` beats `NYX_HOST`, which beats `NYXD_SOCKET`. `--host` also takes a socket path or
   `unix:///path`.
 - Paths refer to the remote host: `nyx run -v` sources, and for `nyx compose` the compose file is
@@ -224,7 +224,7 @@ nyx system prune [--images] [--volumes]
 - Sizes are space on disk; layers shared between images count once. Images include the extracted
   layers containers run on. A container's size is its writable layer.
 - `prune` removes only what nothing references: exited containers and their logs, logs and overlay
-  directories left by containers that no longer exist, the build cache, and layers no image uses.
+  directories left by removed containers, the build cache, and layers no image uses.
   `--images` also removes images no container uses; `--volumes` also named volumes no container mounts.
   Running containers and everything they use are never touched; an exited container's image and
   volumes count as in use until the container is removed.
@@ -283,7 +283,7 @@ nyx run -d --label nyx.update=digest --name web ghcr.io/me/site:latest
   successful update, so a rollback never needs the network.
 - Updates pull anonymously or through registry mirrors: the daemon does not hold your registry logins.
 - `:latest` plus automatic updates means running whatever the publisher pushes next. That is a choice you
-  make per container; pin a digest or a version tag for anything you do not want to change by itself.
+  make per container; pin a digest or a version tag for anything that must not change by itself.
 
 ## Building images (`nyx build`)
 
@@ -312,7 +312,7 @@ Details: [Sharing images](/docs/getting-started/images).
 
 **Compose file:** if you omit `-f` / `--file`, **`nyx`** picks the first existing file in the **current directory**, in this order: `nyx-compose.yaml` / `.yml`, then `docker-compose.yaml` / `.yml`, then `compose.yaml` / `.yml`, then `podman-compose.yaml` / `.yml`. The file must be readable on the **daemon host** (paths are sent to `nyxd`).
 
-**Project name:** container IDs are `{project}-{service}` (sanitized). If you omit **`--project`**, the default is the top-level **`name:`** of the compose file, else the **directory** that contains it (same idea as Docker Compose), not the filename — so two different folders that both use `docker-compose.yml` do not collide. Use the same **`--project`** for `up`, `stop`, and `down` when you override it.
+**Project name:** container IDs are `{project}-{service}`. If you omit **`--project`**, the default is the top-level **`name:`** of the compose file, else the **directory** that contains it (same idea as Docker Compose), not the filename, so two different folders that both use `docker-compose.yml` do not collide. Use the same **`--project`** for `up`, `stop`, and `down` when you override it.
 
 **Updating a stack:** `nyx compose pull [SERVICE...]` pulls every service image in parallel (services with `build:` only with `--include-build`) and says per service whether it was up to date. `nyx compose up` on a running stack then recreates only the services whose image or configuration changed, in dependency order, and leaves the rest running:
 
@@ -351,7 +351,7 @@ configs:
   copied like a secret.
 - Changing a secret's file recreates the service on the next `compose up`. `compose down` removes the
   copies, and so does a reboot (tmpfs): run `compose up` again afterwards.
-- `environment:` and `external:` sources are not supported yet: compose up warns and skips them.
+- `environment:` and `external:` sources are not supported: `compose up` warns and skips them.
 
 **Depends on:** both `depends_on: [svc]` and the Compose **map** form `depends_on: { svc: { condition: ... } }` set the start order (dependencies first). `nyx compose up` then honours the condition before starting each service:
 
@@ -359,11 +359,11 @@ configs:
 - `service_healthy`: the dependency's `healthcheck` passes. The dependency must define a `healthcheck` in the compose file, otherwise `compose up` refuses the file instead of waiting forever.
 - `service_completed_successfully`: the dependency has exited 0 (migrations, init jobs). A non-zero exit stops the rest of the stack from starting.
 
-All waits of one `compose up` share a deadline, `--wait-timeout` (default `5m`). `restart: true` under `depends_on` is accepted with a warning and not acted on yet.
+All waits of one `compose up` share a deadline, `--wait-timeout` (default `5m`). `restart: true` under `depends_on` is accepted with a warning and has no effect.
 
-**Stop grace:** per-service `stop_grace_period` maps to SIGTERM wait before `nyx stop` / compose stop forces teardown. If omitted, the daemon uses a **10s** default (similar to `docker stop`), not a multi‑minute wait.
+**Stop grace:** per-service `stop_grace_period` maps to SIGTERM wait before `nyx stop` / compose stop forces teardown. If omitted, the daemon uses a **10s** default, as `docker stop` does.
 
-**Host network:** per-service `network_mode: host` (or a compose network with `driver: host`) shares the host network namespace, like `nyx run --network host`. Services reach each other on `127.0.0.1` (and by service name via `/etc/hosts`). Published `ports:` are not allowed with host networking — bind inside the process instead (e.g. `0.0.0.0:8080`).
+**Host network:** per-service `network_mode: host` (or a compose network with `driver: host`) shares the host network namespace, like `nyx run --network host`. Services reach each other on `127.0.0.1` (and by service name via `/etc/hosts`). Published `ports:` are not allowed with host networking: bind inside the process instead (e.g. `0.0.0.0:8080`).
 
 **Resources:** `deploy.resources.limits` (`memory`, `cpus`, `memory_swap`, `pids_limit`, `cpuset_cpus`, …) and `reservations.memory` become cgroup
 limits. A memory limit also caps memory plus swap at twice the limit unless `memory_swap` is set (equal to
@@ -377,7 +377,7 @@ native bridge; services that omit `networks` stay on `nyxbr0`. What applies on L
 [Platform matrix](/docs/getting-started/platform-matrix).
 
 **Docker socket / DinD:** nyxd's socket is not the Docker API. To feed legacy tools that need
-`/var/run/docker.sock`, bind-mount the host Docker socket, or run a DinD image privileged — see
+`/var/run/docker.sock`, bind-mount the host Docker socket, or run a DinD image privileged: see
 [Docker sockets](/docs/operations/docker-socket).
 
 **Rootless:** published ports, service names and the limits of the shared host network: see [Rootless](/docs/operations/rootless#networking).
@@ -493,6 +493,6 @@ curl -sS --unix-socket "$SOCK" -H 'Content-Type: application/json' \
 
 ## Related docs
 
-- [Install](/docs/getting-started/install) — Linux install  
-- [Networking](/docs/operations/networking) — networking flags and behavior  
-- [Kernel requirements](/docs/operations/kernel-requirements) — modules and sysctl  
+- [Install](/docs/getting-started/install): Linux install  
+- [Networking](/docs/operations/networking): networking flags and behavior  
+- [Kernel requirements](/docs/operations/kernel-requirements): modules and sysctl  

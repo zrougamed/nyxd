@@ -1,8 +1,7 @@
 # Sharing images: tag, push, save, load
 
 Images you build or pull live in the local store. These commands move them between machines and registries.
-Like everything else in nyxd they are implemented in-process (OCI distribution API and archive formats in Go): no
-Docker, skopeo or registry SDK.
+nyxd implements them itself, without Docker or skopeo.
 
 ```bash
 nyx build -t myapp:1.0 .
@@ -69,8 +68,7 @@ socket (for builds, in the `X-Registry-Config` header; for `compose up`, as `reg
 that request only and never stores them. A file or helper that cannot be read is reported as a warning, and the
 request goes on anonymously for that registry.
 
-`nyx pull` uses the same authentication. Before, it always asked Docker Hub's token service, so anonymous pulls from
-other registries failed with "registry denied access"; pulls from GHCR, Quay and a local `registry:2` now work.
+`nyx pull` uses the same authentication for every registry.
 
 ## `nyx save [-o FILE] <ref>...`
 

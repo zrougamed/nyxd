@@ -1,6 +1,6 @@
 # Platform and environment feature matrix
 
-Where each piece of nyxd runs, and which features apply.
+Which nyxd features work on each system and in each mode.
 
 ## How to read this
 
@@ -13,7 +13,7 @@ Where each piece of nyxd runs, and which features apply.
 
 **Environments**
 
-| Environment | What actually runs containers |
+| Environment | What runs the containers |
 |-------------|-------------------------------|
 | **Linux rootful** | `nyxd` as root on the host (system service or `sudo nyxd`) |
 | **Linux rootless** | `nyxd` as your user (user namespace); automatic when not root |
@@ -48,18 +48,18 @@ On macOS and Windows the **CLI is native**; the **runtime is always Linux** insi
 
 | Feature | Linux rootful | Linux rootless | Linux userns-remap | macOS machine | Windows machine |
 |---------|:-------------:|:--------------:|:------------------:|:-------------:|:---------------:|
-| Default `-net-driver` | `native` | `host` | `host` | `native` (in VM) | `native` (in WSL)¹ |
-| Native bridge (`nyxbr0`) | Yes | No (rejected) | No (rejected) | Yes (in VM) | Yes (in WSL)¹ |
-| Compose per-network `bridge`+`subnet` | Yes | No | No | Yes (in VM) | Yes (in WSL)¹ |
-| Cross-bridge isolation (nft) | Yes | N/A | N/A | Yes (in VM) | Yes (in WSL)¹ |
-| Host networking | Yes | Yes (default) | Yes (default) | Partial² | Partial² |
-| CNI (`-net-driver=cni`) | Yes | No | No | Possible in VM | Possible in WSL |
-| Embedded DNS / `.nyxd.local` | Yes (native/auto) | No (host resolv) | No (host resolv) | Yes (in VM) | Yes (in WSL)¹ |
+| Default `-net-driver` | `native` | `host` | `host` | `native` (in VM) | `host` (in WSL)¹ |
+| Native bridge (`nyxbr0`) | Yes | No (rejected) | No (rejected) | Yes (in VM) | No (rejected)¹ |
+| Compose per-network `bridge`+`subnet` | Yes | No | No | Yes (in VM) | No¹ |
+| Cross-bridge isolation (nft) | Yes | N/A | N/A | Yes (in VM) | N/A |
+| Host networking | Yes | Yes (default) | Yes (default) | Partial² | Yes (default)² |
+| CNI (`-net-driver=cni`) | Yes | No | No | No (no plugins in the VM image) | No |
+| Embedded DNS / `.nyxd.local` | Yes (native/auto) | No (host resolv) | No (host resolv) | Yes (in VM) | No (WSL resolv) |
 | Publish ports to host loopback | Yes | Yes (userland fwd) | Yes | Partial³ | Yes |
 | Publish UDP on localhost | Yes | Yes | Yes | Partial³ | Yes |
-| Service names via `/etc/hosts` | Via DNS on native | Yes (host net) | Yes (host net) | Via DNS in VM | Via DNS in WSL¹ |
+| Service names via `/etc/hosts` | Via DNS on native | Yes (host net) | Yes (host net) | Via DNS in VM | Yes (host net) |
 
-¹ Windows WSL distro runs rootful nyxd with native networking by default (same model as a Linux server inside WSL).  
+¹ In the WSL distro, nyxd runs with `-userns-remap=default`, which supports host networking only.  
 ² Host network inside the VM/WSL shares that Linux network namespace, not the Mac/Windows host namespace.  
 ³ macOS: TCP published ports are forwarded to Mac `localhost`; UDP may answer only on the VM address (see [macos.md](macos.md)).
 
@@ -68,7 +68,7 @@ On macOS and Windows the **CLI is native**; the **runtime is always Linux** insi
 | Feature | Linux rootful | Linux rootless | Linux userns-remap | macOS machine | Windows machine |
 |---------|:-------------:|:--------------:|:------------------:|:-------------:|:---------------:|
 | User namespace isolation | Optional (`-userns-remap`) | Yes (always) | Yes | VM boundary + Linux inside | WSL boundary + Linux inside |
-| cgroup resource limits | Yes | No (dropped) | Yes | Yes (in VM) | Yes (in WSL) |
+| cgroup resource limits | Yes | No (dropped) | No (dropped) | Yes (in VM) | No (dropped) |
 | Default seccomp profile | Yes | Yes | Yes | Yes | Yes |
 | `seccomp_profile: unconfined` | Yes | Yes | Yes | Yes | Yes |
 | Compose `apparmor_profile` | Partial⁴ | Partial⁴ | Partial⁴ | No⁵ | No⁵ |
@@ -91,10 +91,10 @@ On macOS and Windows the **CLI is native**; the **runtime is always Linux** insi
 
 ## Related docs
 
-- [INSTALL.md](INSTALL.md) — Linux packages and installers  
-- [macos.md](macos.md) — vfkit VM details  
-- [windows.md](windows.md) — WSL 2 distro details  
-- [rootless.md](rootless.md) — user-namespace mode  
-- [networking.md](networking.md) — drivers, DNS, AppArmor notes  
-- [docker-socket.md](docker-socket.md) — hybrid Docker API / DinD  
-- [stability.md](stability.md) — support policy  
+- [INSTALL.md](INSTALL.md): Linux packages and installers  
+- [macos.md](macos.md): vfkit VM details  
+- [windows.md](windows.md): WSL 2 distro details  
+- [rootless.md](rootless.md): user-namespace mode  
+- [networking.md](networking.md): drivers, DNS, AppArmor notes  
+- [docker-socket.md](docker-socket.md): hybrid Docker API / DinD  
+- [stability.md](stability.md): support policy  

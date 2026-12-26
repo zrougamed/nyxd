@@ -1,19 +1,18 @@
 # Security
 
-This document is for operators evaluating **nyxd as software to install and run**.
-It maps public controls to common assessment criteria and states what is **not**
-claimed (no substitute for an independent penetration test).
+What nyxd does to isolate containers and protect its API, and what it does not do. It has not had an
+independent security audit.
 
-## Quick posture
+## Summary
 
 | Area | Status |
 |------|--------|
 | Container hardening (nnp, caps, seccomp, masked paths, netns) | Implemented by default |
-| Rootless daemon | Supported (automatic when started as non-root); rootful still common as a system service |
+| Rootless daemon | Supported (automatic when started as non-root); the packages install a rootful service |
 | Image blob digests | Verified on pull |
 | Image signatures (cosign / Notary) | **Key-based cosign signatures** with `-image-policy` (see below); keyless and Notary not implemented |
 | Control API | Local Unix socket only; group membership is root-equivalent |
-| Independent pen-test / public audit | **Not claimed** |
+| Independent penetration test or audit | None |
 | Vulnerability process | [SECURITY.md](../SECURITY.md) + GitHub private advisories |
 
 ## Privilege separation
@@ -40,8 +39,7 @@ workload and the host.
 
 - Default: bridge / native networking with published ports only as configured.
 - Internal compose networks (`internal: true`) restrict egress on the native driver.
-- Rootless defaults to host networking (shared loopback); treat that as a lab/dev
-  trade-off — see [rootless.md](rootless.md#networking).
+- Rootless defaults to host networking, so containers share the host's loopback: see [rootless.md](rootless.md#networking).
 
 ## Image supply chain
 
@@ -50,8 +48,7 @@ workload and the host.
 - Use private registries and short-lived credentials; prefer digests over mutable tags in production compose files.
 - **Image signatures are checked only with a policy** (below): without `-image-policy`, images are
   digest-checked but not signature-checked. Keyless (Fulcio / Rekor) signatures are not supported.
-  Dependency scanning of the nyxd Go module tree is recommended in CI (e.g. `make scan` /
-  govulncheck) for operators who build from source.
+  If you build from source, scan the Go modules with `make scan` or govulncheck.
 
 ## Image signature policy
 
@@ -88,33 +85,25 @@ registries:
 ## API security
 
 - Default listen: Unix socket (`/run/nyxd/nyxd.sock` or `$XDG_RUNTIME_DIR/nyxd/nyxd.sock`).
-- `-socket-group=…` makes the socket `0660` for that group — **membership is
+- `-socket-group=…` makes the socket `0660` for that group: **membership is
   root-equivalent for container ops**. Restrict like the Docker group.
-- There is no remote unauthenticated HTTP admin API in the default configuration.
+- nyxd does not serve its control API over TCP.
 
 ## Vulnerability management
 
 - Report privately via [SECURITY.md](../SECURITY.md).
-- Security-relevant fixes are called out under **Security** in [release-notes.md](release-notes.md)
-  (example: Go certificate fix in 1.1.7).
+- Security-relevant fixes are called out under **Security** in [release-notes.md](release-notes.md).
 
-## What would raise assurance further
+## Known gaps
 
-Aligned with a typical independent assessment (not yet all shipped):
-
-1. External penetration testing of create/run, mounts, networking, and privilege boundaries  
-2. Broader rootless-by-default packaging with loud warnings for rootful / host net / privileged  
-3. Keyless (Fulcio / Rekor) cosign verification  
-4. Published support window and advisories for every CVE-class fix  
-5. Reproducible builds / signed release artifacts verification docs  
-
-Until those exist, treat nyxd as **suitable for labs, development, and carefully
-configured servers**, not as “independently proven enterprise-assured” solely from
-this documentation.
+- No independent penetration test.
+- No keyless (Fulcio / Rekor) or Notary signature verification.
+- The packages run nyxd as root without `-userns-remap`; rootless is opt-in.
+- Rootless and `-userns-remap` daemons do not apply resource limits.
 
 ## Related docs
 
-- [rootless.md](rootless.md) — user namespaces  
-- [INSTALL.md](INSTALL.md) — socket group warnings  
-- [networking.md](networking.md) — drivers and DNS  
-- [ROADMAP.md](ROADMAP.md) — signature verification and other gaps  
+- [rootless.md](rootless.md): user namespaces  
+- [INSTALL.md](INSTALL.md): socket group warnings  
+- [networking.md](networking.md): drivers and DNS  
+- [ROADMAP.md](ROADMAP.md): signature verification and other gaps  

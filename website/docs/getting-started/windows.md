@@ -38,7 +38,7 @@ Running it again **upgrades**: a new `nyx.exe`, and the `nyxd` inside the existi
 images and containers are kept. With options, download the script first:
 
 ```powershell
-.\install.ps1 -Version v0.10.0     # a given release
+.\install.ps1 -Version v1.5.0     # a given release
 .\install.ps1 -NoAutostart         # no logon task
 .\install.ps1 -NoMachine           # nyx.exe only (for a nyxd elsewhere)
 .\install.ps1 -Uninstall           # remove nyx.exe, the task and the PATH entry; keep the distro
@@ -98,7 +98,7 @@ nyx.exe ── wsl.exe -d nyx --exec nyxd stdio-proxy ──▶ /run/nyxd/nyxd.s
   `wsl.conf` turns off Windows interop, so nothing in the VM can start Windows programs.
 - **No root containers.** `nyx machine start` runs `nyxd -userns-remap=default`: the daemon and its containers
   run in a user namespace where container root is uid 100000 of the WSL VM. See
-  [rootless.md](/docs/operations/rootless#-userns-remap-root-without-root-containers).
+  [Rootless](/docs/operations/rootless#-userns-remap-root-without-root-containers).
 
 ## Paths and bind mounts
 
@@ -123,7 +123,7 @@ build caches in named volumes or in the image.
 
 `nyxd` in the distro uses the `host` network driver: containers share the network of the WSL2 VM.
 WSL forwards ports opened in the VM to `localhost` on Windows (default `localhostForwarding=true`), so a container
-listening on port 8080 is reachable at `http://localhost:8080`. `-p/--publish` is ignored with a warning, as in
+listening on port 8080 is reachable at `http://localhost:8080`. `-p/--publish` forwards a host port to the container's port, as in
 [rootless mode](/docs/operations/rootless#networking).
 
 ## Limits

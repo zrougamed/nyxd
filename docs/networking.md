@@ -1,16 +1,16 @@
 # nyxd networking
 
-This document describes how the daemon picks a network implementation, how that maps to code, and how to run with **native** (default) or **CNI** plugins.
+How nyxd chooses a network driver, what each driver does, and where the code is.
 
 ## Who chooses the driver?
 
-**Only `nyxd` (the daemon)** selects the network backend via CLI flags. The **`nyx` client** does not set `-net-driver`; it talks to the control socket. After you change networking flags, **rebuild and restart `nyxd`** so the new binary and options are in effect.
+**Only `nyxd` (the daemon)** selects the network backend via CLI flags. The **`nyx` client** does not set `-net-driver`; it talks to the control socket. After you change networking flags, restart `nyxd`.
 
 ## Host firewalls (UFW / FORWARD DROP)
 
 Native networking requires `net.bridge.bridge-nf-call-iptables=1`, so bridged container traffic still hits the host **filter FORWARD** hook. Embedded DNS on the bridge gateway hits **INPUT** (UDP/TCP 53).
 
-If the host uses **UFW** (or any firewall) with `DEFAULT_FORWARD_POLICY=DROP` / restrictive INPUT, lookups like `storage.nyxd.local` from a container time out (`read udp …→10.88.0.1:53: i/o timeout`) and east-west service traffic fails — even when `dig @10.88.0.1` works from the host itself.
+If the host uses **UFW** (or any firewall) with `DEFAULT_FORWARD_POLICY=DROP` / restrictive INPUT, lookups like `storage.nyxd.local` from a container time out (`read udp …→10.88.0.1:53: i/o timeout`) and east-west service traffic fails, even when `dig @10.88.0.1` works from the host itself.
 
 **nyxd installs ACCEPT rules** (comment prefix `nyxd-fw-`) at the head of `iptables` FORWARD/INPUT for each bridge (`nyxbr0` and compose custom bridges), ahead of UFW’s jumps:
 
@@ -26,7 +26,7 @@ sudo iptables -L FORWARD -n -v --line-numbers | head
 sudo iptables -L INPUT -n -v --line-numbers | head
 ```
 
-Workaround if iptables is unavailable: allow the bridge in UFW manually, or run compose services with `network_mode: host` (no bridge DNS).
+Without iptables: allow the bridge in UFW manually, or run compose services with `network_mode: host` (no bridge DNS).
 
 ## DNS (`-dns`)
 
@@ -43,7 +43,7 @@ Set **`NYXD_GATEWAY_IP`** (and **`NYXD_CONTAINER_SUBNET`**) to match the bridge 
 
 **Compose (native):** a service may set `dns:` (IPv4 nameservers) or mount `/etc/resolv.conf`; either replaces the gateway resolv file. A `networks:` entry with both `bridge:` and `subnet:` gets its own host bridge and an embedded DNS zone on that bridge's gateway; services that omit `networks` stay on `nyxbr0`. See [native-network.md](native-network.md).
 
-**AppArmor:** `apparmor_profile` is applied only when the host has AppArmor and the named profile is loaded. On SELinux-only or Alpine hosts the field is ignored (warning logged) so the same compose file does not fail crun. macOS/Windows hosts have no AppArmor (the CLI still runs; the runtime is Linux inside `nyx machine`) — see [platform-matrix.md](platform-matrix.md).
+**AppArmor:** `apparmor_profile` is applied only when the host has AppArmor and the named profile is loaded. On SELinux-only or Alpine hosts the field is ignored (warning logged) so the same compose file does not fail crun. macOS/Windows hosts have no AppArmor (the CLI still runs; the runtime is Linux inside `nyx machine`): see [platform-matrix.md](platform-matrix.md).
 
 **Control API:** `GET /v1/network` returns the active driver, default bridge, gateway, and subnet.
 
@@ -52,9 +52,9 @@ Set **`NYXD_GATEWAY_IP`** (and **`NYXD_CONTAINER_SUBNET`**) to match the bridge 
 By default, `nyxd` runs with:
 
 ```bash
-sudo ./nyxd --log-level info
+sudo nyxd --log-level info
 # equivalent explicit flag:
-# sudo ./nyxd --net-driver=native --log-level info
+# sudo nyxd --net-driver=native --log-level info
 ```
 
 On startup you should see a JSON log line similar to:
@@ -66,11 +66,11 @@ On startup you should see a JSON log line similar to:
 Then run a container:
 
 ```bash
-sudo ./nyx pull nginx:alpine
-sudo ./nyx run nginx:alpine
+sudo nyx pull nginx:alpine
+sudo nyx run nginx:alpine
 ```
 
-**Foreground vs detach:** by default, `nyx run` prints the JSON response, then **waits**; **Ctrl+C** (or SIGTERM) calls **`POST /v1/containers/{id}/stop`** so the workload is torn down (similar to `docker run` without `-d`). Use **`nyx run -d`** / **`--detach`** to exit immediately after start (old behavior). You can also run **`nyx stop <id>`** from another terminal.
+**Foreground and detached:** `nyx run` streams the container's output, and Ctrl+C kills the container (`SIGKILL`). `nyx run -d` returns once it has started; `nyx stop <id>` stops it with its grace period.
 
 Native networking is implemented under `internal/network/native/` (bridge, veth, IPAM, nftables-based port maps). It does **not** require the standard CNI plugin bundle under `/opt/cni/bin`.
 
@@ -79,7 +79,8 @@ Native networking is implemented under `internal/network/native/` (bridge, veth,
 Containers share the host network namespace: no bridge, no NAT, no netns, no extra binaries. It is the
 default (and only) driver for [rootless nyxd](rootless.md), and can be selected explicitly when rootful.
 
-- `-p/--publish` is ignored with a warning; services bind host ports directly.
+- Containers bind host ports directly. When a published port has a different number in the container
+  (`8443:1443`), nyxd forwards the host port to it (TCP and UDP).
 - The host `/etc/resolv.conf` is bind-mounted read-only; embedded DNS (`-dns`) is off.
 - Containers see each other on `127.0.0.1`.
 
@@ -88,7 +89,7 @@ default (and only) driver for [rootless nyxd](rootless.md), and can be selected 
 To use the **exec-based** path that shells out to standard CNI plugins (`bridge`, `host-local`, etc.), start the daemon with:
 
 ```bash
-sudo ./nyxd -net-driver=cni \
+sudo nyxd -net-driver=cni \
   -cni-bin-dir=/opt/cni/bin \
   -cni-conf-dir=/etc/cni/net.d \
   -network=nyx \
@@ -99,7 +100,6 @@ Install plugins first, for example:
 
 ```bash
 make install-cni
-# or install containernetworking/plugins to /opt/cni/bin by your own process
 ```
 
 You should then see:
@@ -114,16 +114,16 @@ You should then see:
 
 The interface is defined in `internal/network/backend.go`:
 
-- `EnsureNetwork()` — host-wide setup (bridge / CNI conflist, etc.)
-- `Setup(ctx, containerID, netNSPath, ports, opts *SetupOptions)` — join the container netns, return allocated IP (or equivalent). `opts.Internal` (compose `networks.*.internal: true`) is enforced on the **native** driver by nftables forward drops for IPv4 traffic leaving the bridge CIDR; **CNI** ignores `opts` for now (configure plugins separately).
-- `Teardown(ctx, containerID, netNSPath)` — tear down that container’s networking
+- `EnsureNetwork()`: host-wide setup (bridge / CNI conflist, etc.)
+- `Setup(ctx, containerID, netNSPath, ports, opts *SetupOptions)`: join the container netns, return allocated IP (or equivalent). `opts.Internal` (compose `networks.*.internal: true`) is enforced on the **native** driver by nftables forward drops for IPv4 traffic leaving the bridge CIDR; **CNI** ignores `opts`: configure the plugins instead.
+- `Teardown(ctx, containerID, netNSPath)`: tear down that container’s networking
 
 Implementations:
 
 | Implementation | Package / type | Notes |
 |----------------|----------------|--------|
-| Native | `internal/network/native` — `*native.Manager` | In-process; no CNI binaries on disk |
-| CNI exec | `internal/network` — `*network.Manager` | Runs plugins from `-cni-bin-dir` |
+| Native | `internal/network/native`, `*native.Manager` | In-process; no CNI binaries on disk |
+| CNI exec | `internal/network`, `*network.Manager` | Runs plugins from `-cni-bin-dir` |
 
 Both satisfy `network.Backend` (see compile-time assertions in `native/manager.go` and `network/cni.go`).
 
@@ -141,7 +141,7 @@ The packaged service (`packaging/linux/nyxd.service`) runs the default **native*
 
 ## Related docs
 
-- [Native network internals](native-network.md) — bridge, IPAM, nftables, kernel modules
-- [Docker sockets](docker-socket.md) — host `docker.sock` mounts and DinD under nyxd
-- [Kernel requirements](kernel-requirements.md) — modules and sysctl
-- [Roadmap](ROADMAP.md) — delivery checklist including `-net-driver`
+- [Native network internals](native-network.md): bridge, IPAM, nftables, kernel modules
+- [Docker sockets](docker-socket.md): host `docker.sock` mounts and DinD under nyxd
+- [Kernel requirements](kernel-requirements.md): modules and sysctl
+- [Roadmap](ROADMAP.md): delivery checklist including `-net-driver`

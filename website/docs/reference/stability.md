@@ -8,7 +8,7 @@ add features; patch releases (1.0.1) only fix bugs and security issues.
 
 ### HTTP API (`/v1`)
 
-The control API on the Unix socket, as described in [openapi.yaml](/docs/reference/api)
+The control API on the Unix socket, as described in [API reference](/docs/reference/api)
 (`/v1/containers…`, `/v1/compose…`, `/v1/images…`, `/v1/build`, `/v1/ping`, `/v1/version`).
 
 - Routes, request fields and response fields are not removed or renamed, and do not change type
@@ -24,7 +24,7 @@ rest of 1.x.
 
 ### `nyx` CLI
 
-- Commands and flags documented in [USAGE.md](/docs/getting-started/usage) keep working with the same meaning.
+- Commands and flags documented in [Usage](/docs/getting-started/usage) keep working with the same meaning.
 - Machine-readable output is stable: `--json`, `-q` / `--quiet`, and `nyx logs` with the
   container's own lines. Tables and progress output are for people and can change.
 - Exit status: `0` on success, non-zero on failure.
@@ -51,7 +51,7 @@ rest of 1.x.
 
 ### Compose
 
-The supported subset of the Compose file format (see [USAGE.md](/docs/getting-started/usage#compose-stacks-nyx-compose))
+The supported subset of the Compose file format (see [Usage](/docs/getting-started/usage#compose-stacks-nyx-compose))
 keeps working the same way. Support for more keys is added in minor releases.
 
 ### Packages and installers
@@ -84,7 +84,7 @@ releases. The package repositories keep the last five releases.
 
 | | |
 |-|-|
-| Linux | kernel and cgroup v2 requirements in [kernel-requirements.md](/docs/operations/kernel-requirements); x86_64 and arm64 |
+| Linux | kernel and cgroup v2 requirements in [Kernel requirements](/docs/operations/kernel-requirements); x86_64 and arm64 |
 | Distributions with packages | Debian, Ubuntu, Fedora, RHEL and compatible, openSUSE / SLES, Alpine, Arch (see [Install](/docs/getting-started/install)) |
 | macOS | `nyx` with `nyx machine` (Apple silicon and Intel), see [macOS](/docs/getting-started/macos) |
 | Windows | `nyx` with `nyx machine` on WSL 2 (x64 and arm64), see [Windows](/docs/getting-started/windows) |
