@@ -2,6 +2,46 @@
 
 ## Unreleased
 
+## 1.5.0
+
+Security fixes for image IDs and for images pinned by digest, and the first part of Kubernetes
+support. Compatible with 1.x; see
+[Stability and compatibility](stability.md).
+
+### Security
+
+- The layers of an image are checked against its config (`diff_ids`) on pull and load, and before an image
+  already in the store is run or built on. A registry or an archive could give an image the ID of another one.
+- `nyx tag`, `nyx load` and `nyx build` can no longer store an image under a name with a digest
+  (`name@sha256:...`) that it does not have. `nyx tag` and `nyx build` refuse such names; `nyx load` stores
+  the image as `nyx-load:<id>`.
+
+Both were found in a security review by the maintainers.
+
+### New
+
+- **`name:tag@sha256:...`** is accepted wherever an image is named. The digest decides which image it is.
+- **`GET /v1/images?details=1`** adds the ID, normalized name, registry digest, size and user of each image.
+- **`nyxd-cri`** (experimental, built from source with `make build-cri`) serves the image part of the Kubernetes
+  Container Runtime Interface. It does not run pods.
+
+### Fixed
+
+- `nyx` over SSH or WSL reports the error message of the other side when the connection fails, and does not
+  hang when ssh leaves a background process behind, as with `ControlPersist`.
+- `POST /v1/images/pull` accepts registry tokens larger than 4 KiB.
+- A layer with the wrong size in the store is downloaded again by the next `nyx pull`.
+
+### Upgrading
+
+- Existing images are kept, and checked when they are next used. One that does not match its config is
+  refused; pull it again.
+- nyxd cannot tell whether an image stored under a digest was replaced by an older version. Run `nyx image rm` and
+  `nyx pull` for pinned images if that is a concern.
+- Images with zstd-compressed layers, which nyxd cannot run, are refused by `nyx pull`.
+- `nyx load` can store an image that was saved under a digest as `nyx-load:<id>`, because `nyx save` writes its
+  own manifest.
+
 ## 1.4.0
 
 Security fixes in the image store and the image policy. Upgrade before pulling from registries you
