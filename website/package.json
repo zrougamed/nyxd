@@ -54,8 +54,13 @@
     "serialize-javascript": "^7.0.5",
     "uuid": "^11.1.1",
     "yaml@1": "^1.10.3",
-    "postcss-selector-parser": "^7.1.6",
+    "postcss-selector-parser": "^7.1.8",
     "openapi-to-postmanv2/js-yaml": "^4.3.2",
-    "@faker-js/faker": "file:./vendor/faker-v5-api"
+    "@faker-js/faker": "file:./vendor/faker-v5-api",
+    "websocket-driver": "^0.8.3",
+    "postman-collection/semver": "^7.8.6",
+    "css-what": "^8.1.0",
+    "domutils": "^4.1.2",
+    "parse5": "^8.1.1"
   }
 }
