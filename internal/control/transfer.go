@@ -2,6 +2,7 @@ package control
 
 import (
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"strings"
@@ -31,6 +32,10 @@ func (s *Server) handleImageTag(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.store.Tag(body.Source, body.Target); err != nil {
+		if errors.Is(err, image.ErrDigestRef) {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
 		http.Error(w, err.Error(), http.StatusNotFound)
 		return
 	}

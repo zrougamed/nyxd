@@ -4,9 +4,11 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/zrougamed/nyxd/pkg/oci"
 )
@@ -48,12 +50,19 @@ func (s *Store) PutBlob(data []byte) (string, error) {
 	return digest, atomicWrite(dst, data)
 }
 
+// ErrDigestRef is returned for a local image given a name with a digest. That
+// digest says what the image is, so only a pull that checked it may use it.
+var ErrDigestRef = errors.New("a local image cannot be named by digest")
+
 // SaveImage records a locally built image under ref: the config is stored
 // as a blob and the manifest + config are written as the ref's metadata,
 // the same layout a pull produces.
 func (s *Store) SaveImage(ref string, m *oci.Manifest, cfg *oci.ImageConfig) error {
 	if err := validateRef(ref); err != nil {
 		return err
+	}
+	if strings.Contains(ref, "@") {
+		return fmt.Errorf("%w: %s", ErrDigestRef, ref)
 	}
 	for _, l := range m.Layers {
 		if !s.HasBlob(l.Digest) {

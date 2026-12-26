@@ -19,6 +19,7 @@ The same commands exist under `nyx image` (`nyx image push ...`).
 ## `nyx tag <source> <target>`
 
 Gives a local image another reference. Nothing is copied: both names point at the same manifest and blobs.
+The target cannot contain a digest (`name@sha256:...`): only a pull stores an image under one.
 
 ## `nyx push <ref>`
 
@@ -93,7 +94,9 @@ An archive is untrusted input:
 - it is unpacked with the same rules as image layers (no path escapes, no device nodes),
 - files are read through `os.Root`, so a symlink in the archive cannot make nyxd read a host file,
 - **every blob is checked against its sha256 digest**; a modified archive is rejected with `digest mismatch`,
-- the layers must be the ones the image config names (`diff_ids`), so an archive cannot reuse another image's ID.
+- the layers must be the ones the image config names (`diff_ids`), so an archive cannot reuse another image's ID,
+- an image named by digest keeps that name only if its manifest has that digest; otherwise it is stored as
+  `nyx-load:<id>`.
 
 ## API
 

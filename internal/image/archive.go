@@ -287,7 +287,15 @@ func (a *archiveReader) loadOCI() ([]string, error) {
 				ref = t
 			}
 		}
-		if err := a.s.SaveImage(ref, m, cfg); err != nil {
+		save := a.s.SaveImage
+		if _, pinned, ok := strings.Cut(ref, "@"); ok {
+			if pinned == d.Digest { // checked against the content by manifestFor
+				save = a.s.writeImageMeta
+			} else {
+				ref = "nyx-load:" + shortID(m.Config.Digest)
+			}
+		}
+		if err := save(ref, m, cfg); err != nil {
 			return nil, err
 		}
 		refs = append(refs, ref)
@@ -406,6 +414,9 @@ func (a *archiveReader) loadDocker() ([]string, error) {
 			tags = []string{"nyx-load:" + shortID(cfgDigest)}
 		}
 		for _, t := range tags {
+			if strings.Contains(t, "@") { // this format has no manifest to check it with
+				t = "nyx-load:" + shortID(cfgDigest)
+			}
 			if err := a.s.SaveImage(t, m, &cfg); err != nil {
 				return nil, err
 			}
