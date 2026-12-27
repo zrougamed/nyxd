@@ -1288,13 +1288,16 @@ func linkExists(name string) bool {
 	return err == nil
 }
 
-// isLinuxBridge reports whether name is a Linux bridge (sysfs bridge/ present).
+// isLinuxBridge reports whether name is a Linux bridge. It asks the kernel, not
+// sysfs, which shows the network namespace it was mounted in.
 func isLinuxBridge(name string) bool {
-	if name == "" || strings.Contains(name, "/") || strings.Contains(name, "\x00") {
+	fd, err := unix.Socket(unix.AF_INET, unix.SOCK_DGRAM|unix.SOCK_CLOEXEC, 0)
+	if err != nil {
 		return false
 	}
-	_, err := os.Stat(filepath.Join("/sys/class/net", name, "bridge"))
-	return err == nil
+	defer unix.Close(fd)
+	info, err := unix.IoctlGetEthtoolDrvinfo(fd, name)
+	return err == nil && unix.ByteSliceToString(info.Driver[:]) == "bridge"
 }
 
 // ─── netns helpers ────────────────────────────────────────────────────────────
