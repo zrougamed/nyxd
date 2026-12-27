@@ -11,11 +11,16 @@ Engines and containers run on CPUs 0 and 1, the load generator on CPUs 2 and 3.
 ACCESS_LOG=off turns off the access log of nginx. Prints one JSON line per
 measurement; load-summary.py makes tables of them.
 
-Needs root, four CPUs, curl, taskset, and the generator: go build -o loadgen ./load
+IMAGE is the nginx image, ADDRESS the IPv4 address of this machine if the one of
+the default route is not the right one.
+
+Needs root, four CPUs, curl, taskset, and the generator:
+(cd load && CGO_ENABLED=0 go build -o ../loadgen .)
 """
 import json
 import os
 import random
+import socket
 import subprocess
 import sys
 import time
@@ -31,6 +36,13 @@ PROCESSES = {
 }
 # The runtime resets the CPU list of the container, so nginx cannot count its CPUs.
 NGINX = "sed -i 's/^worker_processes.*/worker_processes 2;/{log}' /etc/nginx/nginx.conf; exec nginx -g 'daemon off;'"
+
+
+def own_address():
+    """The IPv4 address of the default route. Connecting a UDP socket sends nothing."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        s.connect(("192.0.2.1", 9))
+        return s.getsockname()[0]
 
 
 def sh(*cmd, check=True):
@@ -100,7 +112,7 @@ def main():
     engines = [e.partition("=")[::2] for e in sys.argv[4:]]
     log = ";s#^\\( *access_log\\) .*#\\1 off;#" if os.environ.get("ACCESS_LOG") == "off" else ""
     command = NGINX.replace("{log}", log)
-    address = sh("hostname", "-i").split()[0] if "ADDRESS" not in os.environ else os.environ["ADDRESS"]
+    address = os.environ.get("ADDRESS") or own_address()
     url = f"http://{address}:8080/"
     ticks = os.sysconf("SC_CLK_TCK")
 

@@ -151,7 +151,8 @@ The load test needs one machine with every engine to compare, at least four CPUs
 
 ```bash
 (cd load && CGO_ENABLED=0 go build -o ../loadgen .)
-sudo ./load.py 15 4 5000,20000,0 docker podman nyxd=/usr/bin/nyxd > load.jsonl      # ACCESS_LOG=off: no access log
+sudo IMAGE=docker.io/library/nginx:1.29-alpine ./load.py 15 4 5000,20000,0 \
+  docker podman nyxd=/usr/bin/nyxd > load.jsonl      # ACCESS_LOG=off: no access log
 ./load-summary.py load.jsonl
 ```
 
