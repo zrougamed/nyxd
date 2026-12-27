@@ -307,8 +307,8 @@ func TestNativeNetworkAndDNS(t *testing.T) {
 	if err := d.Sup.Start(ctx, client); err != nil {
 		t.Fatal(err)
 	}
-	daemon.WaitFor(t, 20*time.Second, "client lookups", func() bool { return logCount(t, d, "client", "10.88.0.") >= 2 })
-	if logCount(t, d, "client", "nameserver 10.88.0.1") != 1 {
+	daemon.WaitFor(t, 20*time.Second, "client lookups", func() bool { return logCount(t, d, "client", "10.87.0.") >= 2 })
+	if logCount(t, d, "client", "nameserver 10.87.0.1") != 1 {
 		b, _ := os.ReadFile(filepath.Join(d.Base, "logs", "client.log"))
 		t.Errorf("resolv.conf in container:\n%s", b)
 	}
@@ -321,7 +321,7 @@ func TestNativeNetworkAndDNS(t *testing.T) {
 			}
 		}
 	}
-	if !strings.HasPrefix(ip, "10.88.0.") {
+	if !strings.HasPrefix(ip, "10.87.0.") {
 		t.Fatalf("web ip %q", ip)
 	}
 	if err := d.Sup.Remove(ctx, "web"); err != nil {

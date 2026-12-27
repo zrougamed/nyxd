@@ -65,7 +65,7 @@ func testSupervisorWithEntry(t *testing.T, id string) *Supervisor {
 			PortMappings:  []network.PortMapping{{HostPort: 8080, ContainerPort: 80, Protocol: "tcp"}},
 			HostNetwork:   true,
 		},
-		ip:        "10.88.0.9",
+		ip:        "10.87.0.9",
 		bundleDir: filepath.Join(base, "bundles", id),
 		rootFS:    filepath.Join(base, "rootfs", id),
 		netNS:     "",
@@ -90,7 +90,7 @@ func TestInspectFields(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if info.ID != "web" || info.Image != "test/app:1" || info.IP != "10.88.0.9" {
+	if info.ID != "web" || info.Image != "test/app:1" || info.IP != "10.87.0.9" {
 		t.Fatalf("%+v", info)
 	}
 	if info.Restarts != 2 || info.Hostname != "box" || !info.HostNetwork {

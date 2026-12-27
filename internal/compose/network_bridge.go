@@ -57,7 +57,7 @@ func gatewayFromSubnet(cidr string) (string, error) {
 	if bits != 32 || ones > 30 {
 		return "", fmt.Errorf("subnet %q: need IPv4 prefix length <= 30", cidr)
 	}
-	// First usable host address (network + 1), matching nyxbr0 → 10.88.0.1.
+	// First usable host address (network + 1), matching nyxbr0 → 10.87.0.1.
 	gw := make(net.IP, len(ip4))
 	copy(gw, ip4.Mask(ipnet.Mask))
 	gw[len(gw)-1]++

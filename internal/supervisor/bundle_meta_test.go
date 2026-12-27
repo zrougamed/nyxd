@@ -9,7 +9,7 @@ func TestWriteReadBundleMeta(t *testing.T) {
 	dir := t.TempDir()
 	meta := bundleRunMeta{
 		Image:   "alpine:3.19",
-		IP:      "10.88.0.5",
+		IP:      "10.87.0.5",
 		Args:    []string{"/bin/sh"},
 		Restart: "unless-stopped",
 		Publish: []string{"8080:80/tcp"},

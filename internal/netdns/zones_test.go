@@ -168,7 +168,7 @@ func TestNoopShutdown(t *testing.T) {
 }
 
 func TestParseGateway(t *testing.T) {
-	if _, err := parseGateway("10.88.0.1"); err != nil {
+	if _, err := parseGateway("10.87.0.1"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := parseGateway("not-an-ip"); err == nil {

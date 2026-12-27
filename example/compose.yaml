@@ -3,7 +3,7 @@ version: "1"
 networks:
   nyx-net:
     driver: bridge
-    subnet: "10.88.0.0/24"
+    subnet: "10.86.0.0/24"
 
 services:
   rabbitmq:

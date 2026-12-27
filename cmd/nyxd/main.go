@@ -215,6 +215,11 @@ func run(ctx context.Context, cfg Config, logger *slog.Logger) error {
 		return fmt.Errorf("overlay: %w", err)
 	}
 
+	rt, err := runtime.New(cfg.CrunBin, cfg.BaseDir+"/run/crun")
+	if err != nil {
+		return fmt.Errorf("runtime: %w", err)
+	}
+
 	var net network.Backend
 	driver := strings.ToLower(strings.TrimSpace(cfg.NetDriver))
 	switch driver {
@@ -225,7 +230,11 @@ func run(ctx context.Context, cfg Config, logger *slog.Logger) error {
 			return fmt.Errorf("-net-driver=native needs root outside a user namespace; rootless and -userns-remap support -net-driver=host")
 		}
 		driver = "native"
-		net = native.NewManager(logger)
+		nm := native.NewManager(logger)
+		if err := nm.AdoptBridge(containersRun(ctx, rt)); err != nil {
+			return fmt.Errorf("network setup: %w", err)
+		}
+		net = nm
 	case "host":
 		net = network.NewHostBackend()
 	default:
@@ -236,10 +245,6 @@ func run(ctx context.Context, cfg Config, logger *slog.Logger) error {
 		return fmt.Errorf("network setup: %w", err)
 	}
 
-	rt, err := runtime.New(cfg.CrunBin, cfg.BaseDir+"/run/crun")
-	if err != nil {
-		return fmt.Errorf("runtime: %w", err)
-	}
 	cgroups := !cfg.Rootless.Rootless
 	if cfg.Rootless.Rootless {
 		// The daemon's user namespace does not own any cgroup; without
@@ -332,6 +337,21 @@ func run(ctx context.Context, cfg Config, logger *slog.Logger) error {
 	sup.Shutdown(shutdownCtx)
 
 	return nil
+}
+
+// containersRun reports whether containers of an earlier nyxd still run, or
+// whether that is not known.
+func containersRun(ctx context.Context, rt *runtime.Runtime) bool {
+	states, err := rt.List(ctx)
+	if err != nil {
+		return true
+	}
+	for _, st := range states {
+		if st.Status != "stopped" {
+			return true
+		}
+	}
+	return false
 }
 
 func parseFlags() Config {

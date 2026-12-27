@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/zrougamed/nyxd/internal/bundle"
+	"github.com/zrougamed/nyxd/internal/network"
 )
 
 func (s *Supervisor) shouldRegisterDNS(spec ContainerSpec) bool {
@@ -102,7 +103,7 @@ func (s *Supervisor) resolvGatewayIP(spec ContainerSpec) string {
 	if gw4 := gw.To4(); gw4 != nil {
 		return gw4.String()
 	}
-	return "10.88.0.1"
+	return network.DefaultGateway
 }
 
 func mountHasResolvConf(mounts []bundle.Mount) bool {
