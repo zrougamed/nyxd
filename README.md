@@ -147,7 +147,7 @@ make scan-grype
 | Requests per second, nginx with access log | 46,140 | **58,668** | 57,256 |
 | 99th percentile latency at full load | 5.43 ms | 3.01 ms | **2.51 ms** |
 | Start a container until it answers HTTP 200 | 209 ms | 167 ms | **98 ms** |
-| Engine memory, no container | 148 MiB | **0 MiB** | 19 MiB |
+| Engine memory, no container | 148 MiB | N/A (no daemon) | **19 MiB** |
 | Installed packages | 265 MiB | 72 MiB | **19 MiB** |
 
 Without an access log, all three are level on requests and latency. The first two rows were measured with nyxd 1.6.0, the
