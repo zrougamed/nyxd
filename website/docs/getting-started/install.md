@@ -12,7 +12,7 @@ For what works on each system, rootful and rootless, see [Platform matrix](/docs
 | **Root** for `nyxd` | Needed for native networking and resource limits. Without root, nyxd runs [rootless](#rootless-no-root-at-all). |
 | **crun** | `apt install crun`, `dnf install crun`, or build from source. |
 | **Kernel modules** | See [kernel requirements](/docs/operations/kernel-requirements): `overlay`, `bridge`, `veth`, `br_netfilter`, nftables NAT, etc. |
-| **nftables** (`nft`) | Used by the native network driver to publish ports. Packages and `install.sh` newer than 1.5.0 install it; with 1.5.0 or older, add your distribution's `nftables` package where `nft` is missing. |
+| **nftables** (`nft`) | Used by the native network driver to publish ports. The packages and `install.sh` install it from 1.5.1 on; with 1.5.0 or older, add your distribution's `nftables` package where `nft` is missing. |
 | **Go 1.27+** (build only) | On the target host or cross-compile from a dev machine. |
 
 Networking defaults to **`-net-driver=native`** (no `/opt/cni/bin`). See [networking](/docs/operations/networking).
@@ -49,7 +49,7 @@ The service is set up for **systemd**, **OpenRC**, **runit** or **SysV init**, w
 running init, as in a container: it says how to start `nyxd` by hand). Options:
 
 ```bash
-curl -fsSL .../install.sh | sh -s -- --version v1.5.0     # a given release
+curl -fsSL .../install.sh | sh -s -- --version v1.5.1     # a given release
 curl -fsSL .../install.sh | sh -s -- --method package      # the release package once, no repository
 curl -fsSL .../install.sh | sh -s -- --method binary       # skip the native package
 curl -fsSL .../install.sh | sh -s -- --rootless            # per user, no root daemon
@@ -96,7 +96,7 @@ sudo zypper --gpg-auto-import-keys install -y nyxd
 ```bash
 sudo wget -qO /etc/apk/keys/nyxd.rsa.pub https://pkgs.nyxd.io/alpine/nyxd.rsa.pub
 echo https://pkgs.nyxd.io/alpine | sudo tee -a /etc/apk/repositories
-sudo apk add nyxd nftables        # nftables: needed with 1.5.0 or older
+sudo apk add nyxd
 ```
 
 **Arch Linux** (x86_64; aarch64 for Arch Linux ARM)

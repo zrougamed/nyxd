@@ -1,11 +1,19 @@
 # Release notes
 
-## Unreleased
+## 1.5.1
+
+Packaging fix for published ports. Compatible with 1.x; see
+[Stability and compatibility](stability.md).
 
 ### Fixed
 
 - The packages, and `install.sh` where it installs the binaries, install `nftables`. Without `nft`, containers with
   published ports did not start.
+
+### Upgrading
+
+- `apt upgrade`, `dnf upgrade`, `apk upgrade` and `pacman -Syu` install `nftables` with the new version.
+  `apt-get upgrade` does not add packages: use `apt-get install nyxd`.
 
 ## 1.5.0
 
