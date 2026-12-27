@@ -1,5 +1,26 @@
 # Release notes
 
+## 1.5.2
+
+Fixes for stopping nyxd and for stopping containers. Compatible with 1.x; see
+[Stability and compatibility](/docs/reference/stability).
+
+### Fixed
+
+- Stopping or restarting nyxd left the port rules, network namespace, overlay mount and crun state of its running
+  containers behind, and took about 20 seconds. The next container that published the same port could not be reached.
+- Containers stopped with nyxd are listed as exited by `nyx ps -a`, and `nyx start` brings them back. They
+  disappeared from the list.
+- The last log lines a container writes while nyxd stops are kept.
+- `nyx stop` and `nyx kill` on a container that waits for its next restart reported success, and the container
+  started again. It stays stopped.
+
+### Upgrading
+
+- The first start of 1.5.2 releases the port rules and other resources that an earlier version left behind.
+- Containers that an earlier version stopped are not listed by `nyx ps -a`: create them again with `nyx run` or
+  `nyx compose up`.
+
 ## 1.5.1
 
 Packaging fix for published ports. Compatible with 1.x; see

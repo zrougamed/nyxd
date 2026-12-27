@@ -205,7 +205,7 @@ GPG_FINGERPRINT=<fpr> GPG_PASSPHRASE=<pass> NFPM_KEY_FILE=key.asc NFPM_PASSPHRAS
 
 ```bash
 FPR=C910E8A22680CCCBBB7E6ED2F0DCFE8A242B1E99
-curl -fsSLO https://github.com/zrougamed/nyxd/releases/download/v1.5.1/nyxd-release-key.asc
+curl -fsSLO https://github.com/zrougamed/nyxd/releases/download/v1.5.2/nyxd-release-key.asc
 gpg --import nyxd-release-key.asc
 gpg --fingerprint "$FPR"                       # must show that fingerprint
 
@@ -217,7 +217,7 @@ Build provenance, with [slsa-verifier](https://github.com/slsa-framework/slsa-ve
 (no key needed; releases after v1.2.0):
 
 ```bash
-TAG=v1.5.1
+TAG=v1.5.2
 curl -fsSLO "https://github.com/zrougamed/nyxd/releases/download/$TAG/nyxd.intoto.jsonl"
 slsa-verifier verify-artifact nyxd_${TAG#v}_amd64.deb \
   --provenance-path nyxd.intoto.jsonl \
@@ -229,21 +229,21 @@ Package managers:
 
 ```bash
 # Debian / Ubuntu
-sudo apt install ./nyxd_1.5.1_amd64.deb
+sudo apt install ./nyxd_1.5.2_amd64.deb
 
 # Fedora / RHEL
 sudo rpm --import nyxd-release-key.asc
-rpm -K nyxd-1.5.1-1.x86_64.rpm                # "digests signatures OK"
-sudo dnf install ./nyxd-1.5.1-1.x86_64.rpm
+rpm -K nyxd-1.5.2-1.x86_64.rpm                # "digests signatures OK"
+sudo dnf install ./nyxd-1.5.2-1.x86_64.rpm
 
 # Arch Linux (keep the .sig next to the package)
 sudo pacman-key --add nyxd-release-key.asc
 sudo pacman-key --lsign-key "$FPR"
-sudo pacman -U nyxd-1.5.1-1-x86_64.pkg.tar.zst
+sudo pacman -U nyxd-1.5.2-1-x86_64.pkg.tar.zst
 
 # Alpine (verify the .sig first; --allow-untrusted unless you installed the RSA key under /etc/apk/keys)
-gpg --verify nyxd_1.5.1_x86_64.apk.sig nyxd_1.5.1_x86_64.apk
-sudo apk add --allow-untrusted ./nyxd_1.5.1_x86_64.apk
+gpg --verify nyxd_1.5.2_x86_64.apk.sig nyxd_1.5.2_x86_64.apk
+sudo apk add --allow-untrusted ./nyxd_1.5.2_x86_64.apk
 ```
 
 Windows (PowerShell, with [Gpg4win](https://www.gpg4win.org/)):

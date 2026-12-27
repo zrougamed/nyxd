@@ -49,7 +49,7 @@ The service is set up for **systemd**, **OpenRC**, **runit** or **SysV init**, w
 running init, as in a container: it says how to start `nyxd` by hand). Options:
 
 ```bash
-curl -fsSL .../install.sh | sh -s -- --version v1.5.1     # a given release
+curl -fsSL .../install.sh | sh -s -- --version v1.5.2     # a given release
 curl -fsSL .../install.sh | sh -s -- --method package      # the release package once, no repository
 curl -fsSL .../install.sh | sh -s -- --method binary       # skip the native package
 curl -fsSL .../install.sh | sh -s -- --rootless            # per user, no root daemon
