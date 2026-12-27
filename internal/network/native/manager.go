@@ -35,17 +35,42 @@ func NewManager(log *slog.Logger) *Manager {
 
 var _ network.Backend = (*Manager)(nil)
 
+// AdoptBridge handles a bridge from an earlier start of nyxd that has another
+// address than the one configured. While containers run on it, the bridge and
+// its subnet stay in use. Otherwise it is deleted, and EnsureNetwork creates it
+// with the new address. Call it before anything reads the active network.
+func (m *Manager) AdoptBridge(containersRun bool) error {
+	if !isLinuxBridge(BridgeName) {
+		return nil
+	}
+	_, want := network.Active()
+	gateway, subnet, err := network.BridgeIPv4(BridgeName)
+	if err != nil || gateway == want {
+		return nil // no address yet, or the right one
+	}
+	if containersRun {
+		if !network.Configured() {
+			network.Adopt(subnet, gateway)
+			m.log.Info("running containers keep their subnet", "bridge", BridgeName, "subnet", subnet)
+		}
+		return nil
+	}
+	m.log.Info("replacing the bridge", "bridge", BridgeName, "old", gateway, "new", want)
+	return deleteLink(BridgeName)
+}
+
 // EnsureNetwork creates the nyxbr0 bridge and nftables base rules
 // if they don't already exist. Safe to call multiple times.
 func (m *Manager) EnsureNetwork() error {
-	m.log.Info("ensuring native nyx network", "bridge", BridgeName, "subnet", ContainerSubnet)
+	subnet, gateway := network.Active()
+	m.log.Info("ensuring native nyx network", "bridge", BridgeName, "subnet", subnet)
 	if err := ensureBridge(m.log); err != nil {
 		return fmt.Errorf("ensure bridge: %w", err)
 	}
 	tryEnableRouteLocalnet(m.log)
 	tryEnableIPv4Forwarding(m.log)
 	ensureNftTable()
-	m.log.Info("nyx network ready", "bridge", BridgeName, "gateway", GatewayIP)
+	m.log.Info("nyx network ready", "bridge", BridgeName, "gateway", gateway)
 	return nil
 }
 

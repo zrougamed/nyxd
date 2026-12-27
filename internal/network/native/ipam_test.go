@@ -11,7 +11,7 @@ import (
 
 func TestIPAMAllocateRelease(t *testing.T) {
 	dir := t.TempDir()
-	a, err := newIPAM(dir, "10.88.0.0/24", "10.88.0.1")
+	a, err := newIPAM(dir, "10.87.0.0/24", "10.87.0.1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,7 +51,7 @@ func TestIPAMAllocateRelease(t *testing.T) {
 
 func TestIPAMConcurrent(t *testing.T) {
 	dir := t.TempDir()
-	a, err := newIPAM(dir, "10.88.0.0/24", "10.88.0.1")
+	a, err := newIPAM(dir, "10.87.0.0/24", "10.87.0.1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,7 +115,7 @@ func TestNewIPAMRejectsTinySubnet(t *testing.T) {
 }
 
 func TestIPConversion(t *testing.T) {
-	cases := []string{"10.88.0.2", "10.88.255.254", "192.168.1.1"}
+	cases := []string{"10.87.0.2", "10.87.255.254", "192.168.1.1"}
 	for _, c := range cases {
 		ip := net.ParseIP(c).To4()
 		if ip == nil {

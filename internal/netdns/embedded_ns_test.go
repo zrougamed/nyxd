@@ -118,7 +118,7 @@ func TestBackendSelectionAndUpstreams(t *testing.T) {
 		t.Error("noop")
 	}
 	t.Setenv("NYXD_GATEWAY_IP", "fd00::1")
-	if DefaultGateway().String() != "10.88.0.1" {
+	if DefaultGateway().String() != "10.87.0.1" {
 		t.Error("IPv6 gateway must fall back")
 	}
 	t.Setenv("NYXD_GATEWAY_IP", "10.9.0.1")

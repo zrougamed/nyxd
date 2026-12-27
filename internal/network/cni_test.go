@@ -19,7 +19,7 @@ func fakePlugins(t *testing.T) string {
 cat >/dev/null
 [ -e "` + dir + `/fail-` + p + `" ] && { echo '{"code":7,"msg":"` + p + ` failed"}'; echo oops >&2; exit 1; }
 [ "$CNI_COMMAND" = DEL ] && exit 0
-echo '{"cniVersion":"1.0.0","ips":[{"address":"10.88.0.7/16"}]}'
+echo '{"cniVersion":"1.0.0","ips":[{"address":"10.87.0.7/16"}]}'
 `
 		if err := os.WriteFile(filepath.Join(dir, p), []byte(script), 0o755); err != nil {
 			t.Fatal(err)
@@ -48,11 +48,11 @@ func TestCNIManager(t *testing.T) {
 		t.Fatal(err)
 	}
 	b, _ := os.ReadFile(filepath.Join(conf, "10-nyx.conflist"))
-	if !strings.Contains(string(b), `"10.88.0.1"`) || !strings.Contains(string(b), `"name": "test"`) {
+	if !strings.Contains(string(b), `"10.87.0.1"`) || !strings.Contains(string(b), `"name": "test"`) {
 		t.Errorf("conflist:\n%s", b)
 	}
 	ip, err := m.Setup(ctx, "c", "/ns", []PortMapping{{HostPort: 1, ContainerPort: 2}}, &SetupOptions{Internal: true})
-	if err != nil || ip != "10.88.0.7" {
+	if err != nil || ip != "10.87.0.7" {
 		t.Fatalf("setup: %q %v", ip, err)
 	}
 	if err := m.Teardown(ctx, "c", "/ns"); err != nil {
@@ -95,7 +95,7 @@ func TestCNIHelpers(t *testing.T) {
 			t.Errorf("extractIP(%q) = %q", in, got)
 		}
 	}
-	if firstIP("bogus") != "10.88.0.1" || firstIP("192.168.5.0/24") != "192.168.5.1" {
+	if firstIP("bogus") != "10.87.0.1" || firstIP("192.168.5.0/24") != "192.168.5.1" {
 		t.Error("firstIP")
 	}
 }

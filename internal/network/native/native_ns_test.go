@@ -183,7 +183,7 @@ func TestNativeSetupTeardown(t *testing.T) {
 	if err != nil || br.Flags&net.FlagUp == 0 {
 		t.Fatalf("bridge: %v %v", br, err)
 	}
-	if as, _ := br.Addrs(); len(as) == 0 || as[0].String() != "10.88.0.1/16" {
+	if as, _ := br.Addrs(); len(as) == 0 || as[0].String() != "10.87.0.1/16" {
 		t.Fatalf("bridge addrs %v", as)
 	}
 
@@ -197,13 +197,13 @@ func TestNativeSetupTeardown(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ip1 != "10.88.0.2" || ip2 != "10.88.0.3" {
+	if ip1 != "10.87.0.2" || ip2 != "10.87.0.3" {
 		t.Fatalf("ips %s %s", ip1, ip2)
 	}
 	if m.IP("web") != ip1 || len(m.Allocations()) != 2 {
 		t.Fatalf("allocations %v", m.Allocations())
 	}
-	if got := addrsIn(t, ns1, "eth0"); len(got) == 0 || got[0] != "10.88.0.2/16" {
+	if got := addrsIn(t, ns1, "eth0"); len(got) == 0 || got[0] != "10.87.0.2/16" {
 		t.Fatalf("eth0 in container: %v", got)
 	}
 	if got := addrsIn(t, ns1, "lo"); len(got) == 0 {
@@ -211,7 +211,7 @@ func TestNativeSetupTeardown(t *testing.T) {
 	}
 	rs := ruleset(t)
 	for _, want := range []string{
-		"tcp dport 18080 dnat to 10.88.0.2:80", "udp dport 15353 dnat to 10.88.0.2:53",
+		"tcp dport 18080 dnat to 10.87.0.2:80", "udp dport 15353 dnat to 10.87.0.2:53",
 		portmapCommentPrefix("web"), internalEgressCommentPrefix("web"), egressNATComment,
 	} {
 		if !strings.Contains(rs, want) {
@@ -237,7 +237,7 @@ func TestNativeSetupTeardown(t *testing.T) {
 		t.Fatalf("rules left behind:\n%s", rs)
 	}
 	// The freed address is reused.
-	if ip, err := m.Setup(ctx, "web2", newNetNS(t), nil, nil); err != nil || ip != "10.88.0.2" {
+	if ip, err := m.Setup(ctx, "web2", newNetNS(t), nil, nil); err != nil || ip != "10.87.0.2" {
 		t.Fatalf("reuse: %s %v", ip, err)
 	}
 	if err := m.Teardown(ctx, "db", ns2); err != nil {
@@ -255,7 +255,7 @@ func TestNativeSetupRollback(t *testing.T) {
 		if h, _ := vethNames(id); linkExists(h) {
 			t.Errorf("%s: host veth left behind", id)
 		}
-		if ip, _ := getIPAM().allocate("probe"); ip != "10.88.0.2" {
+		if ip, _ := getIPAM().allocate("probe"); ip != "10.87.0.2" {
 			t.Errorf("%s: address not released (next is %s)", id, ip)
 		}
 		_ = getIPAM().release("probe")
@@ -304,7 +304,7 @@ func TestNativeVethExists(t *testing.T) {
 	if err := attachVethToBridge(h, "nobridge", quiet); err == nil {
 		t.Fatal("attach to unknown bridge")
 	}
-	if err := moveVethToNetNS("nope0", newNetNS(t), "10.88.0.9", GatewayIP, ContainerSubnet, quiet); err == nil {
+	if err := moveVethToNetNS("nope0", newNetNS(t), "10.87.0.9", GatewayIP, ContainerSubnet, quiet); err == nil {
 		t.Fatal("move unknown veth")
 	}
 }
@@ -330,7 +330,7 @@ func TestNativeNftMissing(t *testing.T) {
 	if err := ensureNftFilterTable(); err == nil {
 		t.Fatal("filter table without nft")
 	}
-	if err := addInternalEgressBlock("c", "10.88.0.2", ContainerSubnet, quiet); err == nil {
+	if err := addInternalEgressBlock("c", "10.87.0.2", ContainerSubnet, quiet); err == nil {
 		t.Fatal("internal block without nft")
 	}
 	if err := ensureContainerEgressNAT(defaultBridgeConf(), quiet); err == nil {
@@ -373,7 +373,7 @@ func TestNativeNftErrors(t *testing.T) {
 
 	// A rule nft refuses to delete.
 	fakeNft(t, "nothing", "fail") // reset to the real nft
-	if err := addPortMappings("del", "10.88.0.5", []network.PortMapping{{HostPort: 18082, ContainerPort: 80}}, quiet); err != nil {
+	if err := addPortMappings("del", "10.87.0.5", []network.PortMapping{{HostPort: 18082, ContainerPort: 80}}, quiet); err != nil {
 		t.Fatal(err)
 	}
 	fakeNft(t, "delete rule", "busy")
@@ -404,13 +404,13 @@ func TestNativeBadConfig(t *testing.T) {
 	if err := ensureContainerEgressNAT(bridgeConf{Bridge: BridgeName, Subnet: "bogus", Gateway: GatewayIP}, quiet); err == nil {
 		t.Fatal("egress nat with bad subnet")
 	}
-	if err := addInternalEgressBlock("c", "10.88.0.2", "bogus", quiet); err == nil {
+	if err := addInternalEgressBlock("c", "10.87.0.2", "bogus", quiet); err == nil {
 		t.Fatal("internal block with bad subnet")
 	}
 	if err := createVethPair("cfgh", "cfgp", quiet); err != nil {
 		t.Fatal(err)
 	}
-	if err := moveVethToNetNS("cfgp", newNetNS(t), "10.88.0.2", GatewayIP, "bogus", quiet); err == nil {
+	if err := moveVethToNetNS("cfgp", newNetNS(t), "10.87.0.2", GatewayIP, "bogus", quiet); err == nil {
 		t.Fatal("move with bad subnet")
 	}
 	if _, err := Setup(context.Background(), "c", newNetNS(t), nil, nil, quiet); err == nil || !strings.Contains(err.Error(), "bridge") {
@@ -560,7 +560,7 @@ func TestNativeFailures(t *testing.T) {
 	}
 
 	// A full subnet: /30 has one address besides the gateway.
-	t.Setenv("NYXD_CONTAINER_SUBNET", "10.88.0.0/30")
+	t.Setenv("NYXD_CONTAINER_SUBNET", "10.87.0.0/30")
 	t.Setenv("NYXD_IPAM_DIR", t.TempDir())
 	resetIPAMForTest()
 	if _, err := Setup(ctx, "one", newNetNS(t), nil, nil, quiet); err != nil {

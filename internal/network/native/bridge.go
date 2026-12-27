@@ -39,20 +39,6 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// activeNetConf returns container IPv4 CIDR and gateway from the environment
-// (NYXD_CONTAINER_SUBNET, NYXD_GATEWAY_IP) with defaults matching historical nyxd behavior.
-func activeNetConf() (cidr, gateway string) {
-	cidr = strings.TrimSpace(os.Getenv("NYXD_CONTAINER_SUBNET"))
-	if cidr == "" {
-		cidr = ContainerSubnet
-	}
-	gateway = strings.TrimSpace(os.Getenv("NYXD_GATEWAY_IP"))
-	if gateway == "" {
-		gateway = GatewayIP
-	}
-	return cidr, gateway
-}
-
 // bridgeConf is the host bridge + IPAM parameters for one native network.
 type bridgeConf struct {
 	Bridge  string
@@ -61,7 +47,7 @@ type bridgeConf struct {
 }
 
 func defaultBridgeConf() bridgeConf {
-	cidr, gw := activeNetConf()
+	cidr, gw := network.Active()
 	return bridgeConf{Bridge: BridgeName, Subnet: cidr, Gateway: gw}
 }
 
@@ -160,10 +146,10 @@ func tryEnableIPv4Forwarding(log *slog.Logger) {
 const (
 	// BridgeName is the host-side bridge interface for all nyxd containers.
 	BridgeName = "nyxbr0"
-	// ContainerSubnet is the IP range allocated to containers.
-	ContainerSubnet = "10.88.0.0/16"
-	// GatewayIP is nyxbr0's IP — the default gateway for containers.
-	GatewayIP = "10.88.0.1"
+	// ContainerSubnet is the default IP range of containers.
+	ContainerSubnet = network.DefaultSubnet
+	// GatewayIP is the default IP of nyxbr0, the gateway of containers.
+	GatewayIP = network.DefaultGateway
 	// MTU for veth pairs and the bridge.
 	MTU = 1500
 	// NetNSDir is where bind-mounted network namespaces are stored.
@@ -624,10 +610,10 @@ func ipamRootWritable(dir string) bool {
 
 // getIPAM returns the allocator for the default bridge subnet.
 func getIPAM() *ipam {
-	cidr, gw := activeNetConf()
+	cidr, gw := network.Active()
 	a, err := getIPAMFor(cidr, gw)
 	if err != nil {
-		panic(err) // default subnet/gateway are compile-time constants
+		panic(err) // checked when the bridge was created
 	}
 	return a
 }
@@ -923,7 +909,8 @@ func ensureContainerEgressNAT(conf bridgeConf, log *slog.Logger) error {
 	if err := ensureNftTable(); err != nil {
 		return err
 	}
-	if _, _, err := net.ParseCIDR(conf.Subnet); err != nil {
+	_, subnet, err := net.ParseCIDR(conf.Subnet)
+	if err != nil {
 		return fmt.Errorf("egress nat: subnet %q: %w", conf.Subnet, err)
 	}
 
@@ -935,9 +922,18 @@ func ensureContainerEgressNAT(conf bridgeConf, log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
+	stale := false
 	for _, ln := range lines {
-		if strings.Contains(ln, comment) {
-			return nil
+		if strings.Contains(ln, strconv.Quote(comment)) {
+			if strings.Contains(ln, " "+subnet.String()+" ") {
+				return nil
+			}
+			stale = true // for the subnet the bridge had before
+		}
+	}
+	if stale {
+		if err := nftDeleteRulesWithCommentPrefix("nyxd-nat", "postrouting", comment+`"`); err != nil {
+			log.Warn("remove egress nat of the old subnet", "err", err)
 		}
 	}
 
@@ -1292,13 +1288,16 @@ func linkExists(name string) bool {
 	return err == nil
 }
 
-// isLinuxBridge reports whether name is a Linux bridge (sysfs bridge/ present).
+// isLinuxBridge reports whether name is a Linux bridge. It asks the kernel, not
+// sysfs, which shows the network namespace it was mounted in.
 func isLinuxBridge(name string) bool {
-	if name == "" || strings.Contains(name, "/") || strings.Contains(name, "\x00") {
+	fd, err := unix.Socket(unix.AF_INET, unix.SOCK_DGRAM|unix.SOCK_CLOEXEC, 0)
+	if err != nil {
 		return false
 	}
-	_, err := os.Stat(filepath.Join("/sys/class/net", name, "bridge"))
-	return err == nil
+	defer unix.Close(fd)
+	info, err := unix.IoctlGetEthtoolDrvinfo(fd, name)
+	return err == nil && unix.ByteSliceToString(info.Driver[:]) == "bridge"
 }
 
 // ─── netns helpers ────────────────────────────────────────────────────────────

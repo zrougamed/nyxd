@@ -6,7 +6,7 @@ For **daemon flags**, **systemd**, **`nyx` vs `nyxd`**, and the **`network.Backe
 
 A compose `networks:` entry may set both `bridge` (host interface name, ≤15 chars)
 and `subnet` (IPv4 CIDR). Services that list that network attach to it; the gateway
-is the first usable address in the subnet (e.g. `10.89.0.0/16` → `10.89.0.1`).
+is the first usable address in the subnet (e.g. `10.86.0.0/16` → `10.86.0.1`).
 Embedded DNS listens on that gateway and answers only names registered there.
 nftables drops forwarded traffic between distinct nyxd bridges. Services that omit
 `networks` stay on `nyxbr0`.
@@ -16,7 +16,7 @@ networks:
   runner:
     driver: bridge
     bridge: nyxbr-runner
-    subnet: 10.89.0.0/16
+    subnet: 10.86.0.0/16
 services:
   job:
     image: runner:latest
@@ -40,10 +40,10 @@ internal/network/native/
 ### On container start (Setup)
 
 ```
-1. ensureBridge()       → creates nyxbr0 (10.88.0.1/16), brings it up
+1. ensureBridge()       → creates nyxbr0 (10.87.0.1/16), brings it up
                            idempotent (sync.Once), safe for concurrent calls
                            also installs host firewall ACCEPT rules (see below)
-2. globalIPAM.allocate() → atomically assigns next free IP from 10.88.0.0/16
+2. globalIPAM.allocate() → atomically assigns next free IP from 10.87.0.0/16
                             file-backed: /var/lib/nyxd/ipam/<hex-ip> → containerID
                             crash-safe: files survive daemon restart
 3. createVethPair()     → best-effort RTM_DELLINK on computed host/peer names (stale crash recovery),
@@ -59,7 +59,7 @@ internal/network/native/
 
 ### Host firewall (UFW)
 
-With `bridge-nf-call-iptables=1`, UFW’s FORWARD DROP blocks container↔container and INPUT can block embedded DNS to `10.88.0.1:53`. `ensureBridgeFirewall` inserts commented `iptables` ACCEPT rules at the head of FORWARD/INPUT for each bridge (same role as Docker’s `docker0` rules). See [networking.md](networking.md#host-firewalls-ufw--forward-drop).
+With `bridge-nf-call-iptables=1`, UFW’s FORWARD DROP blocks container↔container and INPUT can block embedded DNS to `10.87.0.1:53`. `ensureBridgeFirewall` inserts commented `iptables` ACCEPT rules at the head of FORWARD/INPUT for each bridge (same role as Docker’s `docker0` rules). See [networking.md](networking.md#host-firewalls-ufw--forward-drop).
 
 ### On container stop (Teardown)
 
@@ -75,9 +75,9 @@ Each lease is a file, so leases survive a crash:
 
 ```
 /var/lib/nyxd/ipam/
-├── 0a580002    → "web-1"              (10.88.0.2)
-├── 0a580003    → "cache-1"            (10.88.0.3)
-└── 0a580004    → "worker-1"           (10.88.0.4)
+├── 0a570002    → "web-1"              (10.87.0.2)
+├── 0a570003    → "cache-1"            (10.87.0.3)
+└── 0a570004    → "worker-1"           (10.87.0.4)
 ```
 
 - Each file is named by the hex-encoded 32-bit IP address
@@ -99,7 +99,7 @@ table ip nyxd-nat {
   chain prerouting {
     type nat hook prerouting priority dstnat; policy accept;
     # per-container DNAT rules added here:
-    # tcp dport 8080 dnat to 10.88.0.3:80
+    # tcp dport 8080 dnat to 10.87.0.3:80
   }
   chain output {
     type nat hook output priority -100; policy accept;

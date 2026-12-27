@@ -260,7 +260,7 @@ type Supervisor struct {
 // after restart using bundle nyxd-meta.json when supervisor JSON is missing.
 // dns selects optional embedded DNS; pass nil for [netdns.Noop]. netDriver and dnsMode
 // mirror nyxd -net-driver and -dns (used for compose EmbedDNS and registration policy).
-// dnsGateway is the IPv4 bridge address written into resolv.conf (e.g. 10.88.0.1).
+// dnsGateway is the IPv4 bridge address written into resolv.conf (e.g. 10.87.0.1).
 func New(rt *runtime.Runtime, ovl *overlay.Manager, net network.Backend, baseDir string, log *slog.Logger, logColl *logs.Collector, imgStore *image.Store, dns netdns.Backend, netDriver, dnsMode, dnsGateway string) *Supervisor {
 	if dns == nil {
 		dns = netdns.Noop{}

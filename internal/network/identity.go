@@ -3,7 +3,6 @@ package network
 import (
 	"fmt"
 	"net"
-	"os"
 	"strings"
 )
 
@@ -16,7 +15,7 @@ type Identity struct {
 }
 
 // liveBridgeLookup resolves the first IPv4 on a bridge (overridable in tests).
-var liveBridgeLookup = liveBridgeIPv4
+var liveBridgeLookup = BridgeIPv4
 
 // ActiveIdentity returns the configured network identity for driver.
 // For native, Bridge/Gateway/Subnet match the default bridge (nyxbr0) and
@@ -30,8 +29,7 @@ func ActiveIdentity(driver string) Identity {
 	switch d {
 	case "native":
 		id.Bridge = "nyxbr0"
-		id.Subnet = envOr("NYXD_CONTAINER_SUBNET", "10.88.0.0/16")
-		id.Gateway = envOr("NYXD_GATEWAY_IP", "10.88.0.1")
+		id.Subnet, id.Gateway = Active()
 		if gw, subnet, err := liveBridgeLookup(id.Bridge); err == nil {
 			id.Gateway = gw
 			if subnet != "" {
@@ -46,15 +44,8 @@ func ActiveIdentity(driver string) Identity {
 	return id
 }
 
-func envOr(key, def string) string {
-	if v := strings.TrimSpace(os.Getenv(key)); v != "" {
-		return v
-	}
-	return def
-}
-
-// liveBridgeIPv4 returns the first IPv4 address and its CIDR on iface.
-func liveBridgeIPv4(iface string) (gateway, subnet string, err error) {
+// BridgeIPv4 returns the first IPv4 address and its CIDR on iface.
+func BridgeIPv4(iface string) (gateway, subnet string, err error) {
 	ifi, err := net.InterfaceByName(iface)
 	if err != nil {
 		return "", "", err

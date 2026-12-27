@@ -11,7 +11,7 @@ import (
 
 func TestWriteBundleResolvCallerDNS(t *testing.T) {
 	dir := t.TempDir()
-	s := &Supervisor{netDriver: "native", dnsMode: "auto", dnsGateway: "10.88.0.1"}
+	s := &Supervisor{netDriver: "native", dnsMode: "auto", dnsGateway: "10.87.0.1"}
 	p, err := s.writeBundleResolv(dir, ContainerSpec{DNS: []string{"1.1.1.1", "8.8.8.8"}})
 	if err != nil || p == "" {
 		t.Fatalf("%q %v", p, err)
@@ -24,14 +24,14 @@ func TestWriteBundleResolvCallerDNS(t *testing.T) {
 	if !strings.Contains(body, "nameserver 1.1.1.1") || !strings.Contains(body, "nameserver 8.8.8.8") {
 		t.Fatalf("body=%q", body)
 	}
-	if strings.Contains(body, "10.88.0.1") {
+	if strings.Contains(body, "10.87.0.1") {
 		t.Fatal("gateway nameserver also written")
 	}
 }
 
 func TestWriteBundleResolvVolumeWins(t *testing.T) {
 	dir := t.TempDir()
-	s := &Supervisor{netDriver: "native", dnsMode: "auto", dnsGateway: "10.88.0.1"}
+	s := &Supervisor{netDriver: "native", dnsMode: "auto", dnsGateway: "10.87.0.1"}
 	p, err := s.writeBundleResolv(dir, ContainerSpec{
 		ExtraMounts: []bundle.Mount{{
 			Type: "bind", Source: "/tmp/x", Destination: "/etc/resolv.conf",
@@ -45,7 +45,7 @@ func TestWriteBundleResolvVolumeWins(t *testing.T) {
 
 func TestWriteBundleResolvCustomGateway(t *testing.T) {
 	dir := t.TempDir()
-	s := &Supervisor{netDriver: "native", dnsMode: "auto", dnsGateway: "10.88.0.1"}
+	s := &Supervisor{netDriver: "native", dnsMode: "auto", dnsGateway: "10.87.0.1"}
 	p, err := s.writeBundleResolv(dir, ContainerSpec{NetworkGateway: "10.89.0.1"})
 	if err != nil {
 		t.Fatal(err)

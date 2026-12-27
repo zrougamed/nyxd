@@ -10,7 +10,7 @@ How nyxd chooses a network driver, what each driver does, and where the code is.
 
 Native networking requires `net.bridge.bridge-nf-call-iptables=1`, so bridged container traffic still hits the host **filter FORWARD** hook. Embedded DNS on the bridge gateway hits **INPUT** (UDP/TCP 53).
 
-If the host uses **UFW** (or any firewall) with `DEFAULT_FORWARD_POLICY=DROP` / restrictive INPUT, lookups like `storage.nyxd.local` from a container time out (`read udp …→10.88.0.1:53: i/o timeout`) and east-west service traffic fails, even when `dig @10.88.0.1` works from the host itself.
+If the host uses **UFW** (or any firewall) with `DEFAULT_FORWARD_POLICY=DROP` / restrictive INPUT, lookups like `storage.nyxd.local` from a container time out (`read udp …→10.87.0.1:53: i/o timeout`) and east-west service traffic fails, even when `dig @10.87.0.1` works from the host itself.
 
 **nyxd installs ACCEPT rules** (comment prefix `nyxd-fw-`) at the head of `iptables` FORWARD/INPUT for each bridge (`nyxbr0` and compose custom bridges), ahead of UFW’s jumps:
 
@@ -30,7 +30,7 @@ Without iptables: allow the bridge in UFW manually, or run compose services with
 
 ## DNS (`-dns`)
 
-nyxd can run a small **embedded DNS** server on the bridge gateway (UDP port 53, default `NYXD_GATEWAY_IP` / `10.88.0.1`) that answers **A** records for container hostnames (`<hostname>` and `<hostname>.nyxd.local`). Containers receive a bind-mounted `/etc/resolv.conf` pointing at that gateway when registration applies.
+nyxd can run a small **embedded DNS** server on the bridge gateway (UDP port 53, default `NYXD_GATEWAY_IP` / `10.87.0.1`) that answers **A** records for container hostnames (`<hostname>` and `<hostname>.nyxd.local`). Containers receive a bind-mounted `/etc/resolv.conf` pointing at that gateway when registration applies.
 
 | `-dns` value | Behaviour |
 |--------------|-------------|
@@ -39,7 +39,7 @@ nyxd can run a small **embedded DNS** server on the bridge gateway (UDP port 53,
 | **`cni`** | Do not run embedded DNS; use CNI-side DNS (for example the **`dnsname`** plugin in your conflist). |
 | **`off`** | No embedded DNS and no `/etc/resolv.conf` override from nyxd. |
 
-Set **`NYXD_GATEWAY_IP`** (and **`NYXD_CONTAINER_SUBNET`**) to match the bridge your CNI plugin uses if it differs from the native defaults.
+With the CNI driver, nyxd reads the gateway from `10-nyx.conflist`. Set **`NYXD_GATEWAY_IP`** when your CNI plugin uses another bridge.
 
 **Compose (native):** a service may set `dns:` (IPv4 nameservers) or mount `/etc/resolv.conf`; either replaces the gateway resolv file. A `networks:` entry with both `bridge:` and `subnet:` gets its own host bridge and an embedded DNS zone on that bridge's gateway; services that omit `networks` stay on `nyxbr0`. See [native-network.md](native-network.md).
 
@@ -73,6 +73,21 @@ sudo nyx run nginx:alpine
 **Foreground and detached:** `nyx run` streams the container's output, and Ctrl+C kills the container (`SIGKILL`). `nyx run -d` returns once it has started; `nyx stop <id>` stops it with its grace period.
 
 Native networking is implemented under `internal/network/native/` (bridge, veth, IPAM, nftables-based port maps). It does **not** require the standard CNI plugin bundle under `/opt/cni/bin`.
+
+### Subnet
+
+Containers get addresses from `10.87.0.0/16`, and `nyxbr0` has `10.87.0.1`. To use another range, set
+`NYXD_CONTAINER_SUBNET` in the environment of `nyxd`; the gateway is its first address unless `NYXD_GATEWAY_IP` names
+another one. With systemd:
+
+```bash
+sudo systemctl edit nyxd        # add the two lines below, save, then: sudo systemctl restart nyxd
+# [Service]
+# Environment=NYXD_CONTAINER_SUBNET=10.50.0.0/16
+```
+
+When nyxd starts and no container is running, it moves `nyxbr0` to the configured subnet. Containers that kept running
+while nyxd was away keep the subnet they have.
 
 ## Host network (`-net-driver=host`)
 

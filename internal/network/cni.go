@@ -18,7 +18,6 @@ const (
 	cniPluginDir = "/opt/cni/bin"
 	cniConfDir   = "/etc/cni/net.d"
 	bridgeName   = "nyxbr0"
-	subnet       = "10.88.0.0/16"
 	defaultMTU   = 1500
 )
 
@@ -51,8 +50,9 @@ func (m *Manager) EnsureNetwork() error {
 	defer m.mu.Unlock()
 
 	confPath := filepath.Join(m.confDir, "10-nyx.conflist")
-	if _, err := os.Stat(confPath); err == nil {
-		return nil // already exists
+	if data, err := os.ReadFile(confPath); err == nil {
+		adoptConfList(data)
+		return nil
 	}
 
 	if err := os.MkdirAll(m.confDir, 0o755); err != nil {
@@ -251,6 +251,7 @@ func (m *Manager) cniEnv(containerID, netNS, command string) []string {
 }
 
 func (m *Manager) buildConfList() map[string]any {
+	subnet, gateway := Active()
 	return map[string]any{
 		"cniVersion": "1.0.0",
 		"name":       m.netName,
@@ -267,7 +268,7 @@ func (m *Manager) buildConfList() map[string]any {
 					"type": "host-local",
 					"ranges": [][]map[string]any{{{
 						"subnet":  subnet,
-						"gateway": firstIP(subnet),
+						"gateway": gateway,
 					}}},
 					"routes": []map[string]any{{"dst": "0.0.0.0/0"}},
 				},
@@ -311,7 +312,7 @@ func extractIP(result []byte) string {
 func firstIP(cidr string) string {
 	_, network, err := net.ParseCIDR(cidr)
 	if err != nil {
-		return "10.88.0.1"
+		return DefaultGateway
 	}
 	ip := network.IP
 	ip[3]++ // .1

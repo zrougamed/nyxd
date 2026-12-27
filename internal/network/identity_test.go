@@ -41,18 +41,18 @@ func TestActiveIdentityLiveBridgeWins(t *testing.T) {
 		if iface != "nyxbr0" {
 			t.Fatalf("iface=%q", iface)
 		}
-		return "10.88.0.1", "10.88.0.0/16", nil
+		return "10.87.0.1", "10.87.0.0/16", nil
 	}
 	t.Cleanup(func() { liveBridgeLookup = old })
 	id := ActiveIdentity("native")
-	if id.Gateway != "10.88.0.1" || id.Subnet != "10.88.0.0/16" {
+	if id.Gateway != "10.87.0.1" || id.Subnet != "10.87.0.0/16" {
 		t.Fatalf("%+v", id)
 	}
 	liveBridgeLookup = func(string) (string, string, error) {
-		return "10.88.0.1", "", nil
+		return "10.87.0.1", "", nil
 	}
 	id = ActiveIdentity("native")
-	if id.Gateway != "10.88.0.1" || id.Subnet != "10.9.0.0/16" {
+	if id.Gateway != "10.87.0.1" || id.Subnet != "10.9.0.0/16" {
 		t.Fatalf("empty live subnet should keep env: %+v", id)
 	}
 }
@@ -73,7 +73,7 @@ func TestLiveBridgeIPv4Loopback(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("no lo")
 	}
-	gw, subnet, err := liveBridgeIPv4("lo")
+	gw, subnet, err := BridgeIPv4("lo")
 	if err != nil {
 		// Some environments have no IPv4 on lo; still exercise the error path.
 		t.Log(err)
@@ -82,20 +82,9 @@ func TestLiveBridgeIPv4Loopback(t *testing.T) {
 	if gw == "" || subnet == "" {
 		t.Fatalf("gw=%q subnet=%q", gw, subnet)
 	}
-	_, _, err = liveBridgeIPv4("nyxd-no-such-iface")
+	_, _, err = BridgeIPv4("nyxd-no-such-iface")
 	if err == nil {
 		t.Fatal("expected missing iface error")
-	}
-}
-
-func TestEnvOr(t *testing.T) {
-	t.Setenv("NYXD_TEST_ENVOR", "x")
-	if envOr("NYXD_TEST_ENVOR", "d") != "x" {
-		t.Fatal("env")
-	}
-	t.Setenv("NYXD_TEST_ENVOR", "")
-	if envOr("NYXD_TEST_ENVOR", "d") != "d" {
-		t.Fatal("default")
 	}
 }
 

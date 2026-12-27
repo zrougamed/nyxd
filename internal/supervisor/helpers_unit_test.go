@@ -212,20 +212,20 @@ func TestDNSPolicy(t *testing.T) {
 	}
 
 	f := &fakeDNS{}
-	s := &Supervisor{netDriver: "native", dnsMode: "auto", dns: f, log: quiet, dnsGateway: "10.88.0.1"}
+	s := &Supervisor{netDriver: "native", dnsMode: "auto", dns: f, log: quiet, dnsGateway: "10.87.0.1"}
 	s.registerEmbeddedDNS(ContainerSpec{ID: "a"}, "")
 	s.registerEmbeddedDNS(ContainerSpec{ID: "a"}, "10.0.0.2")
 	// fakeDNS implements RegisterOn, so names land in byGW rather than registered.
-	if f.byGW["10.88.0.1"]["a"] != "10.0.0.2" {
+	if f.byGW["10.87.0.1"]["a"] != "10.0.0.2" {
 		t.Errorf("registered %v byGW %v", f.registered, f.byGW)
 	}
 	s.dnsDeregisterForSpec(ContainerSpec{ID: "a"})
-	if len(f.byGW["10.88.0.1"]) != 0 {
+	if len(f.byGW["10.87.0.1"]) != 0 {
 		t.Errorf("deregister left %v", f.byGW)
 	}
 	// Caller dns: skips embedded registration.
 	s.registerEmbeddedDNS(ContainerSpec{ID: "skip", DNS: []string{"1.1.1.1"}}, "10.0.0.9")
-	if f.byGW["10.88.0.1"]["skip"] != "" {
+	if f.byGW["10.87.0.1"]["skip"] != "" {
 		t.Fatal("dns: list should skip register")
 	}
 	s.registerEmbeddedDNS(ContainerSpec{ID: "c", NetworkGateway: "10.89.0.1"}, "10.89.0.2")
@@ -244,7 +244,7 @@ func TestWriteBundleResolv(t *testing.T) {
 	if p, err := s.writeBundleResolv(dir, ContainerSpec{}); p != "" || err != nil {
 		t.Errorf("no dns: %q %v", p, err)
 	}
-	for gw, want := range map[string]string{"10.9.0.1": "nameserver 10.9.0.1", "bogus": "nameserver 10.88.0.1", "": "nameserver 10.88.0.1"} {
+	for gw, want := range map[string]string{"10.9.0.1": "nameserver 10.9.0.1", "bogus": "nameserver 10.87.0.1", "": "nameserver 10.87.0.1"} {
 		s := &Supervisor{netDriver: "native", dnsMode: "embedded", dnsGateway: gw}
 		p, err := s.writeBundleResolv(dir, ContainerSpec{})
 		b, _ := os.ReadFile(p)
@@ -302,7 +302,7 @@ type failNet struct{ setupErr, teardownErr error }
 
 func (f failNet) EnsureNetwork() error { return nil }
 func (f failNet) Setup(context.Context, string, string, []network.PortMapping, *network.SetupOptions) (string, error) {
-	return "10.88.0.9", f.setupErr
+	return "10.87.0.9", f.setupErr
 }
 func (f failNet) Teardown(context.Context, string, string) error { return f.teardownErr }
 

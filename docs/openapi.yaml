@@ -359,7 +359,7 @@ paths:
         Returns the daemon's active network driver and, for the native driver,
         the default bridge name, gateway IPv4, and subnet CIDR. Values match
         the live address on the bridge when the interface exists (stock daemon:
-        `nyxbr0`, `10.88.0.1`, `10.88.0.0/16`).
+        `nyxbr0`, `10.87.0.1`, `10.87.0.0/16`).
       operationId: getNetwork
       x-codeSamples:
         - lang: Shell
@@ -417,7 +417,7 @@ paths:
           description: Container list (with or without detail)
           content:
             application/json:
-              example: {"containers": ["web"], "items": [{"id": "web", "short_id": "4b5e57f6eb2f", "image": "nginx:alpine", "ip": "10.88.0.2", "status": "running"}]}
+              example: {"containers": ["web"], "items": [{"id": "web", "short_id": "4b5e57f6eb2f", "image": "nginx:alpine", "ip": "10.87.0.2", "status": "running"}]}
               schema:
                 oneOf:
                   - $ref: "#/components/schemas/ContainersResponse"
@@ -1805,11 +1805,11 @@ components:
         gateway:
           type: string
           description: Bridge gateway IPv4.
-          example: "10.88.0.1"
+          example: "10.87.0.1"
         subnet:
           type: string
           description: Container subnet CIDR.
-          example: "10.88.0.0/16"
+          example: "10.87.0.0/16"
 
     ContainersResponse:
       type: object
