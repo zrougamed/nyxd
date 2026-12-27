@@ -799,7 +799,8 @@ func (s *Supervisor) ImageRefsInUse() map[string]struct{} {
 	return out
 }
 
-// Shutdown stops all containers gracefully.
+// Shutdown stops all containers gracefully and returns once they are cleaned
+// up, or when ctx is done.
 func (s *Supervisor) Shutdown(ctx context.Context) {
 	s.mu.RLock()
 	ids := make([]string, 0, len(s.containers))
@@ -819,7 +820,17 @@ func (s *Supervisor) Shutdown(ctx context.Context) {
 		}(id)
 	}
 	wg.Wait()
-	s.wg.Wait()
+	monitors := make(chan struct{})
+	go func() {
+		s.wg.Wait()
+		close(monitors)
+	}()
+	select {
+	case <-monitors:
+	case <-ctx.Done():
+		// A container that could not be stopped keeps its monitor.
+		s.log.Warn("containers still running at the shutdown deadline", "ids", s.List())
+	}
 	s.dns.Shutdown()
 }
 
@@ -1076,7 +1087,10 @@ func (s *Supervisor) startOnce(ctx context.Context, e *containerEntry) (fastExit
 		e.logCancel()
 		e.logCancel = nil
 	}
-	logCtx, logCancel := context.WithCancel(ctx)
+	// Not cancelled with ctx: when nyxd stops, crun and the log readers stay
+	// until Shutdown has stopped the container, so its last output and its
+	// exit status are not lost.
+	logCtx, logCancel := context.WithCancel(context.WithoutCancel(ctx))
 	e.logCancel = logCancel
 	e.mu.Unlock()
 
@@ -1184,6 +1198,12 @@ func (s *Supervisor) startOnce(ctx context.Context, e *containerEntry) (fastExit
 			// (short-lived workload or shell with no stdin). Same teardown as a normal exit.
 			s.finishForegroundFastExit(ctx, e)
 			return true, nil
+		case <-ctx.Done():
+			_ = s.rt.Delete(context.WithoutCancel(ctx), spec.ID, true)
+			logCancel()
+			s.teardownNetwork(ctx, spec.ID)
+			s.ovl.Remove(spec.ID) //nolint:errcheck
+			return false, fmt.Errorf("start interrupted: %w", ctx.Err())
 		case <-tick.C:
 			st, err2 := s.rt.State(ctx, spec.ID)
 			if err2 == nil && st != nil && st.Status == "running" {
@@ -1233,16 +1253,19 @@ func (s *Supervisor) finishForegroundFastExit(ctx context.Context, e *containerE
 	s.resetLogIO(e)
 	s.closeStdinHold(e)
 	s.teardownNetwork(ctx, e.spec.ID)
-	s.ovl.Remove(e.spec.ID)            //nolint:errcheck
-	s.rt.Delete(ctx, e.spec.ID, false) //nolint:errcheck
+	s.ovl.Remove(e.spec.ID)                                   //nolint:errcheck
+	s.rt.Delete(context.WithoutCancel(ctx), e.spec.ID, false) //nolint:errcheck
 }
 
-// supervise watches a container and applies restart policy.
+// supervise watches a container and applies restart policy. A cancelled ctx
+// (nyxd is stopping) ends the restarts, not the watching: Shutdown stops the
+// container, and its network, overlay and crun state are cleaned up here.
 func (s *Supervisor) supervise(ctx context.Context, e *containerEntry) {
 	defer s.wg.Done()
 	defer e.markFinished()
 
 	log := s.log.With("id", e.spec.ID)
+	cleanCtx := context.WithoutCancel(ctx)
 
 	for {
 		// Wait for container exit: the exit status of the foreground `crun run`
@@ -1255,20 +1278,12 @@ func (s *Supervisor) supervise(ctx context.Context, e *containerEntry) {
 		e.mu.Unlock()
 		var exitCode int
 		if runDone != nil {
-			select {
-			case <-ctx.Done():
-				return // daemon shutting down
-			case err := <-runDone:
-				exitCode = runtime.ExitCode(err)
-				close(exited)
-			}
+			exitCode = runtime.ExitCode(<-runDone)
+			close(exited)
 		} else {
 			var err error
-			exitCode, err = s.rt.WaitForExit(ctx, e.spec.ID)
+			exitCode, err = s.rt.WaitForExit(cleanCtx, e.spec.ID)
 			if err != nil {
-				if ctx.Err() != nil {
-					return // daemon shutting down
-				}
 				log.Warn("wait error", "err", err)
 			}
 		}
@@ -1289,7 +1304,7 @@ func (s *Supervisor) supervise(ctx context.Context, e *containerEntry) {
 		s.ovl.Remove(e.spec.ID) //nolint:errcheck
 
 		if intentionallyStopped {
-			s.rt.Delete(ctx, e.spec.ID, false) //nolint:errcheck
+			s.rt.Delete(cleanCtx, e.spec.ID, false) //nolint:errcheck
 			s.finishExited(e, exitCode)
 			return
 		}
@@ -1297,7 +1312,7 @@ func (s *Supervisor) supervise(ctx context.Context, e *containerEntry) {
 		// Apply restart policy.
 		if !s.shouldRestart(e, exitCode) {
 			log.Info("not restarting", "policy", e.spec.RestartPolicy, "restarts", e.restarts)
-			s.rt.Delete(ctx, e.spec.ID, false) //nolint:errcheck
+			s.rt.Delete(cleanCtx, e.spec.ID, false) //nolint:errcheck
 			s.finishExited(e, exitCode)
 			return
 		}
@@ -1309,6 +1324,8 @@ func (s *Supervisor) supervise(ctx context.Context, e *containerEntry) {
 
 		select {
 		case <-ctx.Done():
+			s.rt.Delete(cleanCtx, e.spec.ID, false) //nolint:errcheck
+			s.finishExited(e, exitCode)
 			return
 		case <-time.After(delay):
 		}
@@ -1318,11 +1335,13 @@ func (s *Supervisor) supervise(ctx context.Context, e *containerEntry) {
 			fastExit, err := s.startOnce(ctx, e)
 			if err != nil {
 				if ctx.Err() != nil {
-					return // daemon shutting down
+					s.finishExited(e, exitCode)
+					return
 				}
 				log.Error("restart failed", "err", err)
 				select {
 				case <-ctx.Done():
+					s.finishExited(e, exitCode)
 					return
 				case <-time.After(5 * time.Second):
 				}
@@ -1356,6 +1375,7 @@ func (s *Supervisor) supervise(ctx context.Context, e *containerEntry) {
 			s.emit(events.Restart, e.spec, map[string]string{"attempt": strconv.Itoa(attempt)})
 			select {
 			case <-ctx.Done():
+				s.dropFinished(e, exitCode)
 				return
 			case <-time.After(delay):
 			}
@@ -1385,6 +1405,8 @@ func (s *Supervisor) shouldRestart(e *containerEntry, exitCode int) bool {
 }
 
 func (s *Supervisor) teardownNetwork(ctx context.Context, id string) {
+	// The clean-up has to run when nyxd is stopping, too.
+	ctx = context.WithoutCancel(ctx)
 	if s.hostNetwork() {
 		// No namespace; stops the published-port forwarders.
 		if err := s.net.Teardown(ctx, id, ""); err != nil {

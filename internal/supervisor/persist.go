@@ -132,6 +132,7 @@ func (s *Supervisor) reconcilePersisted() {
 		st, err := s.rt.State(ctx, id)
 		if err != nil {
 			if runtime.CrunContainerAbsent(err) {
+				s.cleanUpStopped(ctx, rec.Spec)
 				if err := os.Remove(path); err == nil {
 					s.log.Info("supervisor state: removed record (crun state gone)", "id", id)
 				}
@@ -141,6 +142,7 @@ func (s *Supervisor) reconcilePersisted() {
 			continue
 		}
 		if st == nil || st.Status != "running" {
+			s.cleanUpStopped(ctx, rec.Spec)
 			if err := os.Remove(path); err == nil {
 				if st != nil {
 					s.log.Info("supervisor state: removed stale record", "id", id, "status", st.Status)
@@ -173,6 +175,21 @@ func (s *Supervisor) reconcilePersisted() {
 		s.wg.Add(1)
 		// Daemon-lifetime context: reconcile's short-lived ctx must not cancel supervision.
 		go s.supervise(context.Background(), entry)
+	}
+}
+
+// cleanUpStopped releases what a container that stopped while nyxd was not
+// running still holds. Its port rules would send the published ports to an
+// address nothing answers on.
+func (s *Supervisor) cleanUpStopped(ctx context.Context, spec ContainerSpec) {
+	if err := s.rt.Delete(ctx, spec.ID, true); err != nil {
+		s.log.Warn("stale crun delete", "id", spec.ID, "err", err)
+	}
+	if !spec.HostNetwork {
+		s.teardownNetwork(ctx, spec.ID)
+	}
+	if err := s.ovl.Remove(spec.ID); err != nil {
+		s.log.Warn("stale overlay remove", "id", spec.ID, "err", err)
 	}
 }
 
