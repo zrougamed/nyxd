@@ -78,9 +78,18 @@ make build-static
 make build-arm64
 ```
 
-## Releases (GitHub Actions)
+## Releases
 
-Create a tag whose name starts with `v` (for example `v0.2.0`) and push it to GitHub. The **Release** workflow runs the same checks as **CI**, then publishes a GitHub Release with `nyxd` and `nyx` binaries for **linux/amd64** and **linux/arm64**, plus `sha256` sidecars.
+Pushing a `v*` tag runs the **Release** workflow: CI and the package repository tests, then
+[GoReleaser](https://goreleaser.com). Each [release](https://github.com/zrougamed/nyxd/releases) has:
+
+- `.deb`, `.rpm`, `.apk` and Arch packages with `nyxd` and `nyx`, for amd64 and arm64
+- archives and single binaries: `nyxd` for Linux, `nyx` for Linux, macOS and Windows
+- the WSL2 and macOS VM images for `nyx machine init`, and the installers
+- `checksums.txt`, GPG signatures and SLSA level 3 provenance
+
+The packages are also published to the apt, rpm, apk and pacman repositories at `https://pkgs.nyxd.io`.
+See **[docs/packaging.md](docs/packaging.md)** for the release process and for verifying downloads.
 
 ## Install and usage
 
@@ -109,8 +118,6 @@ The supervisor keeps a **hot map in memory** and also writes one **JSON file per
 A container that exits for good (stopped, or not restarted by its policy) keeps its spec in **`{baseDir}/supervisor/exited/<id>.json`** until **`nyx rm`**, so **`nyx start`** can bring it back and **`nyx ps -a`** lists it. `--rm` containers leave none.
 
 There is **no separate KV database** (Bolt, SQLite, …)—only these JSON records plus crun’s state under `{baseDir}/run/crun`.
-
-Containers started **before** this persistence shipped have **no** JSON record until they are started again at least once while running a build that writes state; until then, re-adoption after a crash cannot find metadata.
 
 ## License
 

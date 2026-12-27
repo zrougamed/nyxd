@@ -20,7 +20,8 @@ Every `v*` tag builds, packages, signs and publishes a GitHub release with
 | Installers | `install.sh` (Linux, macOS), `install.ps1` (Windows) | one-command install, upgrade and removal ([INSTALL.md](INSTALL.md#quick-install)); also at `https://pkgs.nyxd.io/install.sh` and `/install.ps1` |
 
 `nyxd` is Linux-only; on macOS and Windows, `nyx` drives a `nyxd` running in
-the nyx VM (vfkit) or in the nyx WSL2 distro. All Linux packages depend on `crun`.
+the nyx VM (vfkit) or in the nyx WSL2 distro. All Linux packages depend on `crun`
+and `nftables`.
 
 Signatures:
 
@@ -85,8 +86,8 @@ gpg --armor --export "$FPR" > nyxd-release-key.asc
 gpg --keyserver hkps://keys.openpgp.org --send-keys "$FPR"   # then confirm by email
 ```
 
-Put the fingerprint in the README and on the website so users can check the
-key they download. Every release also ships `nyxd-release-key.asc`.
+Put the fingerprint in [INSTALL.md](INSTALL.md#package-repositories), on the website and under
+[Verifying downloads](#verifying-downloads-users) so users can check the key they download. Every release also ships `nyxd-release-key.asc`.
 
 ## Package repositories
 
@@ -181,8 +182,8 @@ scripts/install-smoke.sh openrc     # one scenario
 ## Cutting a release
 
 ```bash
-git tag -s v0.10.0 -m "v0.10.0"     # or -a for an unsigned tag
-git push origin v0.10.0
+git tag -s vX.Y.Z -m "vX.Y.Z"     # or -a for an unsigned tag
+git push origin vX.Y.Z
 ```
 
 The workflow runs CI, builds and signs the WSL tarballs, then GoReleaser
@@ -203,10 +204,10 @@ GPG_FINGERPRINT=<fpr> GPG_PASSPHRASE=<pass> NFPM_KEY_FILE=key.asc NFPM_PASSPHRAS
 ## Verifying downloads (users)
 
 ```bash
-FPR=<fingerprint published in the README>
-curl -fsSLO https://github.com/zrougamed/nyxd/releases/download/v0.10.0/nyxd-release-key.asc
+FPR=C910E8A22680CCCBBB7E6ED2F0DCFE8A242B1E99
+curl -fsSLO https://github.com/zrougamed/nyxd/releases/download/v1.5.0/nyxd-release-key.asc
 gpg --import nyxd-release-key.asc
-gpg --fingerprint "$FPR"                       # must match the published fingerprint
+gpg --fingerprint "$FPR"                       # must show that fingerprint
 
 gpg --verify checksums.txt.sig checksums.txt   # "Good signature from nyxd release signing"
 sha256sum --ignore-missing -c checksums.txt    # macOS: shasum -a 256 --ignore-missing -c checksums.txt
@@ -216,7 +217,7 @@ Build provenance, with [slsa-verifier](https://github.com/slsa-framework/slsa-ve
 (no key needed; releases after v1.2.0):
 
 ```bash
-TAG=<release tag, e.g. v1.3.0>
+TAG=v1.5.0
 curl -fsSLO "https://github.com/zrougamed/nyxd/releases/download/$TAG/nyxd.intoto.jsonl"
 slsa-verifier verify-artifact nyxd_${TAG#v}_amd64.deb \
   --provenance-path nyxd.intoto.jsonl \
@@ -228,21 +229,21 @@ Package managers:
 
 ```bash
 # Debian / Ubuntu
-sudo apt install ./nyxd_0.10.0_amd64.deb
+sudo apt install ./nyxd_1.5.0_amd64.deb
 
 # Fedora / RHEL
 sudo rpm --import nyxd-release-key.asc
-rpm -K nyxd-0.10.0-1.x86_64.rpm                # "digests signatures OK"
-sudo dnf install ./nyxd-0.10.0-1.x86_64.rpm
+rpm -K nyxd-1.5.0-1.x86_64.rpm                # "digests signatures OK"
+sudo dnf install ./nyxd-1.5.0-1.x86_64.rpm
 
 # Arch Linux (keep the .sig next to the package)
 sudo pacman-key --add nyxd-release-key.asc
 sudo pacman-key --lsign-key "$FPR"
-sudo pacman -U nyxd-0.10.0-1-x86_64.pkg.tar.zst
+sudo pacman -U nyxd-1.5.0-1-x86_64.pkg.tar.zst
 
 # Alpine (verify the .sig first; --allow-untrusted unless you installed the RSA key under /etc/apk/keys)
-gpg --verify nyxd_0.10.0_x86_64.apk.sig nyxd_0.10.0_x86_64.apk
-sudo apk add --allow-untrusted ./nyxd_0.10.0_x86_64.apk
+gpg --verify nyxd_1.5.0_x86_64.apk.sig nyxd_1.5.0_x86_64.apk
+sudo apk add --allow-untrusted ./nyxd_1.5.0_x86_64.apk
 ```
 
 Windows (PowerShell, with [Gpg4win](https://www.gpg4win.org/)):
@@ -258,7 +259,5 @@ gpg --verify nyx-windows-amd64.exe.sig nyx-windows-amd64.exe
   Developer ID and Authenticode signatures. Until those are added, macOS users
   run `xattr -d com.apple.quarantine nyx` after verifying, and Windows shows
   a SmartScreen prompt on first run.
-- **Package repositories** (apt/dnf/pacman/apk repos, Homebrew tap,
-  Scoop/winget manifests). Releases ship files only; a repository would let
-  `apt upgrade` and friends pick up new versions. Until then, running
-  `install.sh` / `install.ps1` again upgrades.
+- **Homebrew, Scoop and winget.** On macOS and Windows, running `install.sh` or `install.ps1` again upgrades nyxd.
+  On Linux, the [package repositories](#package-repositories) deliver upgrades.
