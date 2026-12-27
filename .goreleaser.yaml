@@ -81,17 +81,19 @@ nfpms:
     section: admin
     formats: [deb, rpm, apk, archlinux]
     bindir: /usr/bin
+    # nft: the default network driver publishes ports with it.
     dependencies:
       - crun
+      - nftables
     overrides:
       deb:
         recommends: [uidmap]
       rpm:
         recommends: [shadow-utils]
       apk:
-        dependencies: [crun, shadow-uidmap]
+        dependencies: [crun, nftables, shadow-uidmap]
       archlinux:
-        dependencies: [crun]
+        dependencies: [crun, nftables]
     contents:
       - src: packaging/linux/nyxd.service
         dst: /usr/lib/systemd/system/nyxd.service

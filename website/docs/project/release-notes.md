@@ -1,5 +1,12 @@
 # Release notes
 
+## Unreleased
+
+### Fixed
+
+- The packages, and `install.sh` where it installs the binaries, install `nftables`. Without `nft`, containers with
+  published ports did not start.
+
 ## 1.5.0
 
 Security fixes for image IDs and for images pinned by digest, and the first part of Kubernetes
