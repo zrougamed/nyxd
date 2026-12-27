@@ -173,7 +173,8 @@ const comparison = [
   {label: 'Start a container until it answers', docker: '209 ms', nyxd: '98 ms'},
   {label: 'Run a short command', docker: '250 ms', nyxd: '73 ms'},
   {label: 'Pull the nginx image', docker: '1.38 s', nyxd: '0.94 s'},
-  {label: 'Requests per second', docker: '31,978', nyxd: '36,225'},
+  {label: 'Requests per second, with access log', docker: '46,140', nyxd: '57,256'},
+  {label: 'Latency at full load, 99th percentile', docker: '5.4 ms', nyxd: '2.5 ms'},
   {label: 'Engine memory when idle', docker: '148 MiB', nyxd: '19 MiB'},
   {label: 'Installed size', docker: '265 MiB', nyxd: '19 MiB'},
 ];
@@ -187,8 +188,8 @@ function Comparison(): ReactNode {
             Faster and smaller than Docker
           </Heading>
           <p className={styles.sectionSubtitle}>
-            nyxd 1.5.0 and Docker 29.5.2 with the same nginx workload on
-            identical virtual machines.
+            nyxd and Docker 29.5.2 with the same nginx workload on virtual
+            machines. Load measured with nyxd 1.6.0, the rest with 1.5.0.
           </p>
         </div>
         <table className={styles.comparisonTable}>
@@ -210,7 +211,8 @@ function Comparison(): ReactNode {
           </tbody>
         </table>
         <p className={styles.comparisonNote}>
-          Docker has the lower 99th percentile latency: 6 ms against 8 ms.{' '}
+          At light load, and without an access log, both have the same
+          latency.{' '}
           <Link to="/docs/project/benchmarks">All results and the method</Link>
         </p>
       </div>
