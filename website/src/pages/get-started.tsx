@@ -303,10 +303,10 @@ function Steps({platform}: {platform: Platform}) {
         {platform.family === 'windows' ? (
           <CodeBlock language="powershell">{`# Download first to pass options
 irm https://pkgs.nyxd.io/install.ps1 -OutFile install.ps1
-.\\install.ps1 -Version v1.5.2     # a given release
+.\\install.ps1 -Version v1.6.0     # a given release
 .\\install.ps1 -Uninstall          # remove nyx; add -Purge to delete the distro too`}</CodeBlock>
         ) : (
-          <CodeBlock language="bash">{`curl -fsSL https://pkgs.nyxd.io/install.sh | sh -s -- --version v1.5.2   # a given release
+          <CodeBlock language="bash">{`curl -fsSL https://pkgs.nyxd.io/install.sh | sh -s -- --version v1.6.0   # a given release
 curl -fsSL https://pkgs.nyxd.io/install.sh | sh -s -- --no-start         # set up, do not start
 curl -fsSL https://pkgs.nyxd.io/install.sh | sh -s -- --uninstall        # remove (add --purge for data)`}</CodeBlock>
         )}

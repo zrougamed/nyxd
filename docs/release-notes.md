@@ -1,5 +1,27 @@
 # Release notes
 
+## 1.6.0
+
+Lower latency for containers that log a lot, and a default subnet that does not clash with Podman. Compatible with 1.x;
+see [Stability and compatibility](stability.md).
+
+### Changed
+
+- nyxd reads the output of a busy container in batches, at most every 10 ms. For an nginx container with an access log
+  at full load, the 99th percentile latency falls from 4.1 to 2.5 ms and the CPU use of nyxd from 24% to 15%
+  ([benchmarks](../benchmarks/README.md)). Log lines that are read together have the same `time`. The log format does not change.
+- A container that writes log lines as fast as it can is slowed down less: 100 MB take 1.0 s instead of 3.9 s.
+- Containers get addresses from `10.87.0.0/16` by default. The old default, `10.88.0.0/16`, is also that of Podman;
+  with both on one host, published ports of one of them did not answer.
+- When only one of `NYXD_CONTAINER_SUBNET` and `NYXD_GATEWAY_IP` is set, the other follows from it.
+
+### Upgrading
+
+- nyxd moves its bridge to the new subnet when it starts and no container is running. Change firewall rules and
+  configuration that name `10.88.0.0/16`, or keep that subnet with `NYXD_CONTAINER_SUBNET=10.88.0.0/16` in the
+  environment of nyxd ([Subnet](networking.md#subnet)).
+- An existing CNI configuration keeps its subnet.
+
 ## 1.5.2
 
 Fixes for stopping nyxd and for stopping containers. Compatible with 1.x; see

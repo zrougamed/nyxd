@@ -38,7 +38,7 @@ Running it again **upgrades**: a new `nyx.exe`, and the `nyxd` inside the existi
 images and containers are kept. With options, download the script first:
 
 ```powershell
-.\install.ps1 -Version v1.5.2     # a given release
+.\install.ps1 -Version v1.6.0     # a given release
 .\install.ps1 -NoAutostart         # no logon task
 .\install.ps1 -NoMachine           # nyx.exe only (for a nyxd elsewhere)
 .\install.ps1 -Uninstall           # remove nyx.exe, the task and the PATH entry; keep the distro
