@@ -1,6 +1,7 @@
 # Workload
 
-What `bench.py` runs, and how to set up the machines.
+What `bench.py` runs, and how to set up the machines. `load.py` compares the engines on one machine instead; its
+method is in [`../README.md`](../README.md).
 
 ## Machines
 
@@ -23,6 +24,9 @@ crane copy --platform linux/amd64 alpine:3.23 127.0.0.1:15000/alpine:3.23
 
 In the VM, forward `localhost:5000` to it (for example with `socat`): Docker and nyxd use plain HTTP for `localhost`
 only. Podman needs `insecure = true` for `localhost:5000` in `/etc/containers/registries.conf.d/`.
+
+With nyxd 1.5.2 or older on the same machine, give Podman another `default_subnet` in `/etc/containers/containers.conf`:
+both use `10.88.0.0/16`.
 
 ## Steps
 

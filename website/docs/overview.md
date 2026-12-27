@@ -19,8 +19,9 @@ no Docker, Podman or containerd. `nyx` is its command-line client.
 
 ## Compared with Docker
 
-In the [benchmarks](/docs/project/benchmarks), nyxd starts a container twice as fast as Docker, serves 13% more requests
-and uses 87% less memory when idle. Docker has the lower 99th percentile latency: 6 ms against 8 ms.
+In the [benchmarks](/docs/project/benchmarks), nyxd starts a container twice as fast as Docker and uses 87% less memory
+when idle. An nginx container that logs its requests serves 24% more of them, with less than half the 99th percentile
+latency at full load. Without the access log, both are level.
 
 ## Start here
 
