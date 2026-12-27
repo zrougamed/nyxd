@@ -293,16 +293,22 @@ remove_repo() {
 	fi
 }
 
-ensure_crun() {
-	have crun && return
-	say "crun (the OCI runtime nyxd uses) is not installed; installing it"
+# install_dep PACKAGE WHY URL: installs a distribution package nyxd needs.
+install_dep() {
+	say "$1 ($2) is not installed; installing it"
 	case $(pkg_manager) in
-	deb) as_root apt-get install -y crun ;;
-	rpm) if have dnf; then as_root dnf install -y crun; elif have zypper; then as_root zypper --non-interactive install crun; else as_root yum install -y crun; fi ;;
-	apk) as_root apk add crun ;;
-	archlinux) as_root pacman -S --noconfirm crun ;;
-	*) say "warning: install crun yourself (https://github.com/containers/crun/releases)" ;;
+	deb) as_root apt-get install -y "$1" ;;
+	rpm) if have dnf; then as_root dnf install -y "$1"; elif have zypper; then as_root zypper --non-interactive install "$1"; else as_root yum install -y "$1"; fi ;;
+	apk) as_root apk add "$1" ;;
+	archlinux) as_root pacman -S --noconfirm "$1" ;;
+	*) say "warning: install $1 yourself ($3)" ;;
 	esac
+}
+
+ensure_deps() {
+	have crun || install_dep crun "the OCI runtime nyxd uses" https://github.com/containers/crun/releases
+	# nyxd runs /usr/sbin/nft, which is not on every user's PATH.
+	[ -x /usr/sbin/nft ] || install_dep nftables "nyxd publishes ports with nft" https://netfilter.org/projects/nftables/
 }
 
 # Linux binary install: nyxd, nyx, the service helper and its templates.
@@ -318,7 +324,7 @@ install_binaries() {
 		as_root install -m 0644 "$TMP/x/packaging/linux/$f" "$p/share/nyxd/init/$f"
 	done
 	as_root install -m 0755 "$TMP/x/packaging/linux/runit/run" "$p/share/nyxd/init/runit/run"
-	ensure_crun
+	ensure_deps
 	if ! getent group nyx >/dev/null 2>&1; then
 		if have groupadd; then as_root groupadd --system nyx; else as_root addgroup -S nyx; fi
 	fi

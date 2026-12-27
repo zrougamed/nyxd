@@ -61,7 +61,7 @@ engine_run() {
 }
 
 mkdir "$W/probe" && echo bind-ok >"$W/probe/ok"
-if [ "$(engine_run -v "$W/probe:/probe:ro" docker.io/library/alpine:3.20 cat /probe/ok 2>&1)" != bind-ok ]; then
+if [ "$(engine_run -v "$W/probe:/probe:ro" docker.io/library/alpine:3.20 cat /probe/ok 2>&1 | tail -1)" != bind-ok ]; then
 	echo "repo-smoke: $ENGINE cannot bind $W into a container; with nyx, nyxd must be v1.1.6 or later" >&2
 	echo "and see $W at the same path (gh-runners: RUNNER_NYXD=1)" >&2
 	exit 1
@@ -106,6 +106,7 @@ grep -q "installed from $URL" /tmp/install.log && echo from-repo
 nyxd -version | head -1
 nyx --help >/dev/null 2>&1 && echo nyx-ok
 command -v crun >/dev/null && echo crun-ok
+[ -x /usr/sbin/nft ] && echo nft-ok
 NYXD_REPO_URL="$URL" sh -c "curl -fsSL $URL/install.sh | sh -s -- --uninstall" >/dev/null 2>&1
 [ -e /usr/bin/nyxd ] || echo removed
 ls /etc/apt/sources.list.d/nyxd.list /etc/yum.repos.d/nyxd.repo /etc/zypp/repos.d/nyxd.repo /usr/share/keyrings/nyxd.gpg 2>/dev/null | grep . || echo repo-config-removed
@@ -129,7 +130,7 @@ echo "$images" | while IFS='|' read -r image prep; do
 	# Take the last seconds= line (docker pull noise can precede the script).
 	secs=$(printf '%s\n' "$out" | sed -n 's/^seconds=//p' | tail -1)
 	missing=""
-	for want in from-repo nyx-ok crun-ok removed repo-config-removed; do
+	for want in from-repo nyx-ok crun-ok nft-ok removed repo-config-removed; do
 		printf '%s\n' "$out" | grep -qx "$want" || missing="$missing $want"
 	done
 	if [ -n "$missing" ] || [ -z "$secs" ]; then

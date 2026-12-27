@@ -75,9 +75,9 @@ fi
 
 if want sysv; then
 	out=$(run docker.io/library/debian:12 sh -c "apt-get update -qq >/dev/null 2>&1; $opts; $install --method binary 2>&1 | grep nyxd
-		grep ^DAEMON= /etc/init.d/nyxd; sleep 1; /usr/local/bin/nyx ping
+		grep ^DAEMON= /etc/init.d/nyxd; sleep 1; /usr/local/bin/nyx ping; ls /usr/sbin/nft
 		$install --uninstall >/dev/null 2>&1; ls /etc/init.d/nyxd /usr/local/bin/nyxd 2>&1") || true
-	check "binary + SysV" "$out" "sysv service installed, enabled and running" "DAEMON=/usr/local/bin/nyxd" '"ok":true' "init.d/nyxd': No such file"
+	check "binary + SysV" "$out" "sysv service installed, enabled and running" "DAEMON=/usr/local/bin/nyxd" '"ok":true' "^/usr/sbin/nft" "init.d/nyxd': No such file"
 fi
 
 if want runit; then
@@ -89,15 +89,15 @@ if want runit; then
 fi
 
 if want rpm; then
-	out=$(run registry.fedoraproject.org/fedora:41 sh -c "$install 2>&1 | grep -E 'nyxd-service|nyxd v9'; rpm -q nyxd crun
+	out=$(run registry.fedoraproject.org/fedora:41 sh -c "$install 2>&1 | grep -E 'nyxd-service|nyxd v9'; rpm -q nyxd crun nftables
 		$install --uninstall >/dev/null 2>&1; rpm -q nyxd") || true
-	check "rpm (no init running)" "$out" "no supported init system found" "nyxd v9.9.9 installed" "crun-" "package nyxd is not installed"
+	check "rpm (no init running)" "$out" "no supported init system found" "nyxd v9.9.9 installed" "crun-" "nftables-" "package nyxd is not installed"
 fi
 
 if want arch; then
-	out=$(run docker.io/library/archlinux:latest sh -c "pacman -Sy --noconfirm >/dev/null 2>&1; $install 2>&1 | grep -E 'nyxd-service|nyxd v9'
-		pacman -Q nyxd crun; $install --uninstall >/dev/null 2>&1; pacman -Q nyxd") || true
-	check "Arch package (no init running)" "$out" "no supported init system found" "nyxd v9.9.9 installed" "crun " "was not found"
+	out=$(run docker.io/library/archlinux:latest sh -c "pacman -Syu --noconfirm >/dev/null 2>&1; $install 2>&1 | grep -E 'nyxd-service|nyxd v9'
+		pacman -Q nyxd crun nftables; $install --uninstall >/dev/null 2>&1; pacman -Q nyxd") || true
+	check "Arch package (no init running)" "$out" "no supported init system found" "nyxd v9.9.9 installed" "crun " "nftables " "was not found"
 fi
 
 if want rootless; then

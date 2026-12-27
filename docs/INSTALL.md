@@ -12,7 +12,7 @@ For what works on each system, rootful and rootless, see [platform-matrix.md](pl
 | **Root** for `nyxd` | Needed for native networking and resource limits. Without root, nyxd runs [rootless](#rootless-no-root-at-all). |
 | **crun** | `apt install crun`, `dnf install crun`, or build from source. |
 | **Kernel modules** | See [kernel-requirements.md](kernel-requirements.md): `overlay`, `bridge`, `veth`, `br_netfilter`, nftables NAT, etc. |
-| **nftables** (`nft`) | Needed to publish ports with the native network driver. The nyxd packages do not install it: add your distribution's `nftables` package where `nft` is missing. |
+| **nftables** (`nft`) | Used by the native network driver to publish ports. Packages and `install.sh` newer than 1.5.0 install it; with 1.5.0 or older, add your distribution's `nftables` package where `nft` is missing. |
 | **Go 1.27+** (build only) | On the target host or cross-compile from a dev machine. |
 
 Networking defaults to **`-net-driver=native`** (no `/opt/cni/bin`). See [networking.md](networking.md).
@@ -95,7 +95,7 @@ sudo zypper --gpg-auto-import-keys install -y nyxd
 ```bash
 sudo wget -qO /etc/apk/keys/nyxd.rsa.pub https://pkgs.nyxd.io/alpine/nyxd.rsa.pub
 echo https://pkgs.nyxd.io/alpine | sudo tee -a /etc/apk/repositories
-sudo apk add nyxd nftables        # nftables: for published ports
+sudo apk add nyxd nftables        # nftables: needed with 1.5.0 or older
 ```
 
 **Arch Linux** (x86_64; aarch64 for Arch Linux ARM)
