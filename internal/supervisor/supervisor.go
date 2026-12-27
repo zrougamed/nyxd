@@ -124,17 +124,18 @@ type ContainerSpec struct {
 
 // containerEntry tracks runtime state for a supervised container.
 type containerEntry struct {
-	spec      ContainerSpec
-	netNS     string
-	ip        string
-	bundleDir string
-	rootFS    string
-	restarts  int
-	stopped   bool // intentionally stopped - don't restart
-	removed   bool // being removed: leave no exited record
-	logCancel context.CancelFunc
-	checker   *health.Checker
-	cgroup    string // the container's cgroup while it runs (OOM detection)
+	spec        ContainerSpec
+	netNS       string
+	ip          string
+	bundleDir   string
+	rootFS      string
+	restarts    int
+	stopped     bool          // intentionally stopped - don't restart
+	restartWait chan struct{} // open while waiting to restart; closed by markStopped
+	removed     bool          // being removed: leave no exited record
+	logCancel   context.CancelFunc
+	checker     *health.Checker
+	cgroup      string // the container's cgroup while it runs (OOM detection)
 	// runDone receives the result of the foreground `crun run` that owns the
 	// workload. nil for containers re-adopted after a daemon restart.
 	runDone <-chan error
@@ -151,6 +152,50 @@ type containerEntry struct {
 	finished    chan struct{}
 	monitorDone bool
 	mu          sync.Mutex
+}
+
+// markStopped records that the container is meant to stay down and ends the
+// wait before its next restart.
+func (e *containerEntry) markStopped() {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.stopped = true
+	if e.restartWait != nil {
+		close(e.restartWait)
+		e.restartWait = nil
+	}
+}
+
+func (e *containerEntry) isStopped() bool {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.stopped
+}
+
+// waitRestart waits for d and reports whether the container is still to be
+// restarted: false once it is stopped or ctx is done.
+func (e *containerEntry) waitRestart(ctx context.Context, d time.Duration) bool {
+	e.mu.Lock()
+	if e.stopped {
+		e.mu.Unlock()
+		return false
+	}
+	stop := make(chan struct{})
+	e.restartWait = stop
+	e.mu.Unlock()
+	timer := time.NewTimer(d)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return false
+	case <-stop:
+		return false
+	case <-timer.C:
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.restartWait = nil
+	return !e.stopped
 }
 
 // bumpRestarts counts one more restart and returns the new count. The
@@ -437,9 +482,7 @@ func (s *Supervisor) stop(ctx context.Context, id string, grace time.Duration) e
 // stopProcess signals the workload and waits for it to exit.
 func (s *Supervisor) stopProcess(_ context.Context, entry *containerEntry, id string, grace time.Duration) error {
 
-	entry.mu.Lock()
-	entry.stopped = true
-	entry.mu.Unlock()
+	entry.markStopped()
 
 	waitBudget := entry.spec.StopTimeout
 	if grace > 0 {
@@ -527,9 +570,7 @@ func (s *Supervisor) Kill(_ context.Context, id string, signal string) error {
 		return fmt.Errorf("container %s not found", id)
 	}
 
-	entry.mu.Lock()
-	entry.stopped = true
-	entry.mu.Unlock()
+	entry.markStopped()
 
 	killCtx, kcancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer kcancel()
@@ -1322,12 +1363,10 @@ func (s *Supervisor) supervise(ctx context.Context, e *containerEntry) {
 		log.Info("restarting", "attempt", attempt, "delay", delay)
 		s.emit(events.Restart, e.spec, map[string]string{"attempt": strconv.Itoa(attempt)})
 
-		select {
-		case <-ctx.Done():
+		if !e.waitRestart(ctx, delay) {
 			s.rt.Delete(cleanCtx, e.spec.ID, false) //nolint:errcheck
 			s.finishExited(e, exitCode)
 			return
-		case <-time.After(delay):
 		}
 
 	outer:
@@ -1339,11 +1378,9 @@ func (s *Supervisor) supervise(ctx context.Context, e *containerEntry) {
 					return
 				}
 				log.Error("restart failed", "err", err)
-				select {
-				case <-ctx.Done():
+				if !e.waitRestart(ctx, 5*time.Second) {
 					s.finishExited(e, exitCode)
 					return
-				case <-time.After(5 * time.Second):
 				}
 				continue outer
 			}
@@ -1351,6 +1388,12 @@ func (s *Supervisor) supervise(ctx context.Context, e *containerEntry) {
 				// Running again: health checks resume (they stop on every
 				// exit), then wait for it to exit.
 				s.startHealthMonitor(ctx, e)
+				if e.isStopped() {
+					// Stopped while it was starting: the stop found nothing to signal.
+					if err := s.rt.Kill(cleanCtx, e.spec.ID, "KILL"); err != nil {
+						log.Warn("kill container stopped during its restart", "err", err)
+					}
+				}
 				break outer
 			}
 			// Init exited with 0 before "running" again; cleanup already done in startOnce.
@@ -1373,11 +1416,9 @@ func (s *Supervisor) supervise(ctx context.Context, e *containerEntry) {
 			delay := backoff(attempt)
 			log.Info("restarting", "attempt", attempt, "delay", delay)
 			s.emit(events.Restart, e.spec, map[string]string{"attempt": strconv.Itoa(attempt)})
-			select {
-			case <-ctx.Done():
+			if !e.waitRestart(ctx, delay) {
 				s.dropFinished(e, exitCode)
 				return
-			case <-time.After(delay):
 			}
 		}
 	}

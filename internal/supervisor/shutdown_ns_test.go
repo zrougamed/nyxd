@@ -232,3 +232,40 @@ func TestStartCleansUpStoppedContainers(t *testing.T) {
 		t.Errorf("record left behind (%v)", err)
 	}
 }
+
+// A stop or kill during the wait before a restart takes effect at once, and
+// the container stays down.
+func TestStopWhileWaitingToRestart(t *testing.T) {
+	if !nsrun.Run(t) {
+		return
+	}
+	d := setup(t)
+	ctx := context.Background()
+	for id, stop := range map[string]func(string) error{
+		"stop": func(id string) error { return d.Sup.Stop(ctx, id) },
+		"kill": func(id string) error { return d.Sup.Kill(ctx, id, "KILL") },
+	} {
+		sp := spec(t, d, id, supervisor.RestartAlways, "", "sh", "-c", "sleep 0.1; exit 1")
+		if err := d.Sup.Start(ctx, sp); err != nil {
+			t.Fatal(err)
+		}
+		// The third wait takes 0.9 s: long enough to stop in the middle of it.
+		starts := func() int { return strings.Count(d.Log.String(), `"msg":"container started","id":"`+id+`"`) }
+		waits := func() int { return strings.Count(d.Log.String(), `"msg":"restarting","id":"`+id+`"`) }
+		daemon.WaitFor(t, 20*time.Second, "third restart", func() bool { return waits() >= 3 })
+		before := starts()
+		begin := time.Now()
+		if err := stop(id); err != nil {
+			t.Errorf("%s: %v", id, err)
+		}
+		daemon.WaitFor(t, 2*time.Second, "container to be dropped", func() bool { return !listed(d, id) })
+		if took := time.Since(begin); took > time.Second {
+			t.Errorf("%s took %s", id, took)
+		}
+		time.Sleep(2 * time.Second) // longer than the wait it interrupted
+		if n := starts(); n != before || listed(d, id) {
+			t.Errorf("%s: started again (%d starts, then %d)", id, before, n)
+		}
+		checkNothingLeft(t, d, id)
+	}
+}
