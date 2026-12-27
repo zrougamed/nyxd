@@ -4,7 +4,7 @@
 package logs
 
 import (
-	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -125,18 +125,41 @@ func (c *Collector) release(containerID string, lf *logFile) {
 	lf.mu.Unlock()
 }
 
-// write appends one encoded entry, rotating first when the file is full.
-func (c *Collector) write(containerID string, lf *logFile, line []byte) error {
+// write appends encoded entries, rotating between two of them when the file
+// is full.
+func (c *Collector) write(containerID string, lf *logFile, lines []byte) error {
 	lf.mu.Lock()
 	defer lf.mu.Unlock()
-	if c.maxSize > 0 && lf.size > 0 && lf.size+int64(len(line)) > c.maxSize {
-		if err := c.rotate(containerID, lf); err != nil {
-			c.log.Warn("log rotate", "id", containerID, "err", err)
+	for len(lines) > 0 {
+		part := lines
+		if room := c.maxSize - lf.size; c.maxSize > 0 && int64(len(lines)) > room {
+			fits := 0
+			if room > 0 {
+				fits = bytes.LastIndexByte(lines[:room], '\n') + 1
+			}
+			switch {
+			case fits > 0:
+				part = lines[:fits]
+			case lf.size > 0:
+				if err := c.rotate(containerID, lf); err != nil {
+					c.log.Warn("log rotate", "id", containerID, "err", err)
+				}
+				if lf.size == 0 {
+					continue
+				}
+				// Rotation failed: go on with the file there is.
+			default: // one entry larger than the limit
+				part = lines[:bytes.IndexByte(lines, '\n')+1]
+			}
 		}
+		n, err := lf.f.Write(part)
+		lf.size += int64(n)
+		if err != nil {
+			return err
+		}
+		lines = lines[len(part):]
 	}
-	n, err := lf.f.Write(line)
-	lf.size += int64(n)
-	return err
+	return nil
 }
 
 // rotate shifts id.log → id.log.1 → … → id.log.N-1 (dropping the oldest)
@@ -195,25 +218,41 @@ func (c *Collector) Stream(ctx context.Context, containerID, stream string, r io
 		defer stop()
 	}
 
-	br := bufio.NewReaderSize(r, maxLine)
+	enc := newLineEncoder(containerID, stream)
+	buf := make([]byte, maxLine)
+	pace := newPacer(pipeSize(r))
+	var out []byte
+	n := 0 // bytes held in buf: the start of a line that has no end yet
 	for {
 		if !drain && ctx.Err() != nil {
 			return
 		}
-		chunk, err := br.ReadSlice('\n')
-		if len(chunk) > 0 {
-			line, _ := json.Marshal(Entry{
-				Time:        time.Now().UTC(),
-				ContainerID: containerID,
-				Stream:      stream,
-				Log:         strings.TrimSuffix(string(chunk), "\n"),
-			})
-			if werr := c.write(containerID, lf, append(line, '\n')); werr != nil {
-				c.log.Warn("log write", "id", containerID, "err", werr)
+		pace.wait(ctx)
+		m, err := r.Read(buf[n:])
+		now := time.Now().UTC()
+		pace.read(now, m)
+		n += m
+
+		start := 0
+		for start < n {
+			k := bytes.IndexByte(buf[start:n], '\n')
+			if k < 0 {
+				break
+			}
+			out = enc.append(out, now, buf[start:start+k])
+			start += k + 1
+			if len(out) >= maxLine {
+				out = c.flush(containerID, lf, out)
 			}
 		}
+		if start < n && (err != nil || (start == 0 && n == len(buf))) {
+			out = enc.append(out, now, buf[start:n]) // the last line, or part of a long one
+			start = n
+		}
+		n = copy(buf, buf[start:n])
+		out = c.flush(containerID, lf, out)
 		switch {
-		case err == nil, errors.Is(err, bufio.ErrBufferFull):
+		case err == nil:
 		case errors.Is(err, io.EOF), errors.Is(err, os.ErrDeadlineExceeded):
 			return
 		case !drain && ctx.Err() != nil:
@@ -223,6 +262,17 @@ func (c *Collector) Stream(ctx context.Context, containerID, stream string, r io
 			return
 		}
 	}
+}
+
+// flush writes the encoded entries and returns the emptied buffer.
+func (c *Collector) flush(containerID string, lf *logFile, out []byte) []byte {
+	if len(out) == 0 {
+		return out
+	}
+	if err := c.write(containerID, lf, out); err != nil {
+		c.log.Warn("log write", "id", containerID, "err", err)
+	}
+	return out[:0]
 }
 
 // Tail returns the last n entries of a container's log, across rotated
