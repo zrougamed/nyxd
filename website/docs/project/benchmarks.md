@@ -99,13 +99,13 @@ Lower is better. The best value in each row is bold.
 | Remove a container | 24 ms | 40 ms | **4 ms** |
 | Pull the image | 1.38 s | 1.69 s | **0.94 s** |
 | Pull the image and start it until it answers HTTP 200 | 2.39 s | 1.99 s | **1.88 s** |
-| Engine memory, no container | 148 MiB | **0 MiB** | 19 MiB |
+| Engine memory, no container | 148 MiB | N/A (no daemon) | **19 MiB** |
 | Engine memory, one container | 173 MiB | **0.7 MiB** | 22 MiB |
 | Installed packages | 265 MiB | 72 MiB | **19 MiB** |
 | Disk used by the nginx image and engine data | 85.5 MiB | **60.7 MiB** | 85.1 MiB |
 
 - nyxd starts, stops and removes containers fastest, and needs the least disk space to install.
-- Podman has no daemon, so it uses almost no memory between commands.
+- Podman has no daemon: without a container, nothing of it runs. With one, its monitor `conmon` uses 0.7 MiB.
 - Podman and nyxd are close on pull and start: the 10th to 90th percentiles overlap (1.72 to 2.25 s for Podman,
   1.78 to 2.04 s for nyxd). Podman unpacks the image during the pull, nyxd at the first start.
 
@@ -155,7 +155,8 @@ The load test needs one machine with every engine to compare, at least four CPUs
 
 ```bash
 (cd load && CGO_ENABLED=0 go build -o ../loadgen .)
-sudo ./load.py 15 4 5000,20000,0 docker podman nyxd=/usr/bin/nyxd > load.jsonl      # ACCESS_LOG=off: no access log
+sudo IMAGE=docker.io/library/nginx:1.29-alpine ./load.py 15 4 5000,20000,0 \
+  docker podman nyxd=/usr/bin/nyxd > load.jsonl      # ACCESS_LOG=off: no access log
 ./load-summary.py load.jsonl
 ```
 

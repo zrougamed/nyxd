@@ -140,7 +140,19 @@ make scan-grype
 
 **[docs/qemu-alpine.md](docs/qemu-alpine.md)** and **`scripts/qemu-alpine-nyxd.sh`** — boot **Alpine 3.23** virt media under QEMU to try nyxd safely before bare metal (e.g. an SBC SD card).
 
-**[benchmarks/README.md](benchmarks/README.md)**: nyxd, Docker and Podman under the same workload on three identical Alpine 3.23 virtual machines.
+## Benchmarks
+
+| Measurement | Docker | Podman | nyxd |
+|-------------|-------:|-------:|-----:|
+| Requests per second, nginx with access log | 46,140 | **58,668** | 57,256 |
+| 99th percentile latency at full load | 5.43 ms | 3.01 ms | **2.51 ms** |
+| Start a container until it answers HTTP 200 | 209 ms | 167 ms | **98 ms** |
+| Engine memory, no container | 148 MiB | N/A (no daemon) | **19 MiB** |
+| Installed packages | 265 MiB | 72 MiB | **19 MiB** |
+
+Without an access log, all three are level on requests and latency. The first two rows were measured with nyxd 1.6.0, the
+others with 1.5.0. All results, the method and its limits: **[nyxd.io/docs/project/benchmarks](https://nyxd.io/docs/project/benchmarks/)**
+or [benchmarks/README.md](benchmarks/README.md) in this repository.
 
 ## Security posture
 
