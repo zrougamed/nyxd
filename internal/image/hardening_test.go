@@ -412,3 +412,42 @@ func TestTagAndDigestReference(t *testing.T) {
 		t.Errorf("policy name %q, want %q", a, b)
 	}
 }
+
+// A registry's bearer challenge names the token endpoint (realm). The client
+// follows it, but must not hand the user's registry credentials to a
+// plaintext-http endpoint: a realm scheme of http is refused unless the
+// endpoint (or the registry) is loopback, where insecure registries live.
+func TestBearerRealmRefusesHTTPCredentialLeak(t *testing.T) {
+	s := newSession(newPullHTTPClient(), "private.example.com", "me/secret",
+		&RegistryAuth{Username: "alice", Password: "s3cr3t"}, "pull")
+	_, err := s.answer(context.Background(),
+		`Bearer realm="http://evil.example.com/token",service="private.example.com"`)
+	if err == nil || !strings.Contains(err.Error(), "non-https token endpoint") {
+		t.Fatalf("expected refusal of plaintext-http realm, got err=%v", err)
+	}
+}
+
+// A local insecure registry (loopback) legitimately serves its token endpoint
+// over http; that must keep working, and credentials still reach it.
+func TestBearerRealmLoopbackHTTPStillWorks(t *testing.T) {
+	var gotAuth string
+	tok := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotAuth = r.Header.Get("Authorization")
+		_, _ = w.Write([]byte(`{"token":"T"}`))
+	}))
+	defer tok.Close()
+
+	s := newSession(newPullHTTPClient(), "127.0.0.1:5000", "me/app",
+		&RegistryAuth{Username: "alice", Password: "s3cr3t"}, "pull")
+	authz, err := s.answer(context.Background(),
+		`Bearer realm="`+tok.URL+`/token",service="registry"`)
+	if err != nil {
+		t.Fatalf("loopback http realm should work: %v", err)
+	}
+	if authz != "Bearer T" {
+		t.Fatalf("authz = %q, want Bearer T", authz)
+	}
+	if !strings.HasPrefix(gotAuth, "Basic ") {
+		t.Fatalf("expected credentials sent to loopback token endpoint, got %q", gotAuth)
+	}
+}

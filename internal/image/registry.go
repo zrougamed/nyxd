@@ -129,6 +129,15 @@ func (s *session) answer(ctx context.Context, challenge string) (string, error) 
 		if err != nil {
 			return "", fmt.Errorf("registry %s: bad realm %q", s.registry, realm)
 		}
+		// The realm host and scheme are chosen by the registry, which may not
+		// be the registry's own host (Docker Hub's realm is auth.docker.io).
+		// Credentials must still only travel over TLS: refuse to answer a
+		// bearer challenge that points the token endpoint at a plaintext-http
+		// host, unless that host (or the registry itself) is loopback, where
+		// http is already the norm for local insecure registries.
+		if u.Scheme != "https" && !isLoopbackRegistry(u.Host) && !isLoopbackRegistry(s.registry) {
+			return "", fmt.Errorf("registry %s: refusing to send credentials to non-https token endpoint %q", s.registry, realm)
+		}
 		q := u.Query()
 		if svc := params["service"]; svc != "" {
 			q.Set("service", svc)
