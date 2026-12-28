@@ -102,11 +102,11 @@ func TestCNIHelpers(t *testing.T) {
 
 func TestParseDockerPublishForms(t *testing.T) {
 	for in, want := range map[string]PortMapping{
-		"80":                {80, 80, "tcp"},
-		"8080:80":           {8080, 80, "tcp"},
-		"53:53/UDP":         {53, 53, "udp"},
-		"127.0.0.1:8080:80": {8080, 80, "tcp"},
-		" 1:2 /tcp":         {1, 2, "tcp"},
+		"80":                {HostPort: 80, ContainerPort: 80, Protocol: "tcp"},
+		"8080:80":           {HostPort: 8080, ContainerPort: 80, Protocol: "tcp"},
+		"53:53/UDP":         {HostPort: 53, ContainerPort: 53, Protocol: "udp"},
+		"127.0.0.1:8080:80": {HostPort: 8080, ContainerPort: 80, Protocol: "tcp", HostIP: "127.0.0.1"},
+		" 1:2 /tcp":         {HostPort: 1, ContainerPort: 2, Protocol: "tcp"},
 	} {
 		got, err := ParseDockerPublish(in)
 		if err != nil || got != want {

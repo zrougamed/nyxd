@@ -2,6 +2,7 @@ package network
 
 import (
 	"fmt"
+	"net"
 	"strconv"
 	"strings"
 )
@@ -9,7 +10,8 @@ import (
 // ParseDockerPublish parses a single Docker-style --publish / -p value.
 // Supported forms:
 //   - host:container (e.g. 8080:80)
-//   - ip:host:container (e.g. 127.0.0.1:8080:80) — host IP is accepted but may be ignored by the network backend
+//   - ip:host:container (e.g. 127.0.0.1:8080:80) — binds the port to that host
+//     address; a loopback address keeps it reachable only from the host
 //   - port (e.g. 80) — same host and container TCP port
 //   - …/tcp or …/udp suffix
 func ParseDockerPublish(s string) (PortMapping, error) {
@@ -49,8 +51,15 @@ func ParseDockerPublish(s string) (PortMapping, error) {
 		if err1 != nil || err2 != nil || hp < 1 || hp > 65535 || cp < 1 || cp > 65535 {
 			return PortMapping{}, fmt.Errorf("invalid publish %q", s)
 		}
-		_ = parts[0]
-		return PortMapping{HostPort: hp, ContainerPort: cp, Protocol: proto}, nil
+		hostIP := strings.TrimSpace(parts[0])
+		if hostIP != "" {
+			ip := net.ParseIP(hostIP)
+			if ip == nil || ip.To4() == nil {
+				return PortMapping{}, fmt.Errorf("invalid publish %q: host IP %q is not an IPv4 address", s, hostIP)
+			}
+			hostIP = ip.String()
+		}
+		return PortMapping{HostPort: hp, ContainerPort: cp, Protocol: proto, HostIP: hostIP}, nil
 	default:
 		return PortMapping{}, fmt.Errorf("invalid publish %q", s)
 	}

@@ -759,7 +759,11 @@ func formatPortMappings(pm []network.PortMapping) string {
 		if proto == "" {
 			proto = "tcp"
 		}
-		fmt.Fprintf(&b, "0.0.0.0:%d->%d/%s", p.HostPort, p.ContainerPort, proto)
+		hostIP := p.HostIP
+		if hostIP == "" {
+			hostIP = "0.0.0.0"
+		}
+		fmt.Fprintf(&b, "%s:%d->%d/%s", hostIP, p.HostPort, p.ContainerPort, proto)
 	}
 	return b.String()
 }

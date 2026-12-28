@@ -34,7 +34,11 @@ func portMappingsToPublishStrings(pm []network.PortMapping) []string {
 		if proto == "" {
 			proto = "tcp"
 		}
-		out = append(out, fmt.Sprintf("%d:%d/%s", p.HostPort, p.ContainerPort, proto))
+		hostIP := ""
+		if p.HostIP != "" {
+			hostIP = p.HostIP + ":"
+		}
+		out = append(out, fmt.Sprintf("%s%d:%d/%s", hostIP, p.HostPort, p.ContainerPort, proto))
 	}
 	return out
 }

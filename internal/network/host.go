@@ -69,7 +69,11 @@ func (h *HostBackend) Forwarded(id string) []string {
 	defer h.mu.Unlock()
 	var out []string
 	for _, f := range h.forwards[id] {
-		out = append(out, fmt.Sprintf("%d->%d/%s", f.pm.HostPort, f.pm.ContainerPort, f.proto()))
+		host := ""
+		if f.pm.HostIP != "" {
+			host = f.pm.HostIP + ":"
+		}
+		out = append(out, fmt.Sprintf("%s%d->%d/%s", host, f.pm.HostPort, f.pm.ContainerPort, f.proto()))
 	}
 	return out
 }
