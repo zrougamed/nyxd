@@ -127,6 +127,19 @@ func TestBundleMeta(t *testing.T) {
 	if got := portMappingsToPublishStrings([]network.PortMapping{{HostPort: 1, ContainerPort: 2}, {HostPort: 3, ContainerPort: 4, Protocol: "UDP"}}); strings.Join(got, ",") != "1:2/tcp,3:4/udp" {
 		t.Errorf("publish strings %v", got)
 	}
+	// A host IP survives the publish-string round trip used to reconcile
+	// containers after a daemon restart.
+	pm := network.PortMapping{HostPort: 15432, ContainerPort: 5432, Protocol: "tcp", HostIP: "127.0.0.1"}
+	s := portMappingsToPublishStrings([]network.PortMapping{pm})
+	if len(s) != 1 || s[0] != "127.0.0.1:15432:5432/tcp" {
+		t.Fatalf("publish string with host IP: %v", s)
+	}
+	if back, err := network.ParseDockerPublish(s[0]); err != nil || back != pm {
+		t.Errorf("round trip: %+v %v", back, err)
+	}
+	if got := formatPortMappings([]network.PortMapping{pm, {HostPort: 80, ContainerPort: 8080}}); got != "127.0.0.1:15432->5432/tcp, 0.0.0.0:80->8080/tcp" {
+		t.Errorf("formatPortMappings %q", got)
+	}
 	if DisplayID("") != "" || len(DisplayID("x")) != 12 {
 		t.Error("DisplayID")
 	}

@@ -161,6 +161,10 @@ type PortMapping struct {
 	HostPort      int
 	ContainerPort int
 	Protocol      string // "tcp" or "udp"
+	// HostIP binds the published port to one host address. Empty means every
+	// address; "127.0.0.1" (or any loopback address) keeps it reachable only
+	// from the host itself.
+	HostIP string
 }
 
 // ─── Internal ──────────────────────────────────────────────────────────────────

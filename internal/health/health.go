@@ -223,7 +223,14 @@ func probeHTTP(ctx context.Context, cfg Config) error {
 	if err != nil {
 		return err
 	}
-	client := &http.Client{}
+	// A healthcheck targets the container itself. Do not follow redirects: a
+	// workload could otherwise steer the probe (which runs in the daemon's
+	// network namespace) at a host-local or link-local address.
+	client := &http.Client{
+		CheckRedirect: func(*http.Request, []*http.Request) error {
+			return http.ErrUseLastResponse
+		},
+	}
 	resp, err := client.Do(req)
 	if err != nil {
 		return err

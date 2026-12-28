@@ -92,6 +92,23 @@ func TestHostBackendForwardsTCP(t *testing.T) {
 	if _, err := NewHostBackend().Setup(context.Background(), "other", "", []PortMapping{pm}, nil); err == nil || !strings.Contains(err.Error(), "already in use") {
 		t.Errorf("port in use: %v", err)
 	}
+
+	// A host IP binds the forwarder to that address and shows in Forwarded.
+	loPort := freePort(t, "tcp")
+	loPM := PortMapping{HostPort: loPort, ContainerPort: app.Addr().(*net.TCPAddr).Port, HostIP: "127.0.0.1"}
+	lb := NewHostBackend()
+	if _, err := lb.Setup(context.Background(), "lo", "", []PortMapping{loPM}, nil); err != nil {
+		t.Fatal(err)
+	}
+	defer lb.Teardown(context.Background(), "lo", "") //nolint:errcheck
+	if got := lb.Forwarded("lo"); len(got) != 1 || !strings.HasPrefix(got[0], "127.0.0.1:") {
+		t.Errorf("Forwarded with host IP = %v", got)
+	}
+	c, err := net.Dial("tcp", net.JoinHostPort("127.0.0.1", itoa(loPort)))
+	if err != nil {
+		t.Fatalf("dial loopback bind: %v", err)
+	}
+	c.Close()
 	// Setup again (a restart) rebinds; teardown frees the port.
 	if _, err := b.Setup(context.Background(), "web", "", []PortMapping{pm}, nil); err != nil {
 		t.Fatalf("re-setup: %v", err)

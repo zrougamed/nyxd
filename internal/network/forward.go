@@ -40,7 +40,7 @@ func startForwarder(pm PortMapping) (*forwarder, error) {
 		conns:  map[net.Conn]struct{}{},
 		done:   make(chan struct{}),
 	}
-	addr := fmt.Sprintf(":%d", pm.HostPort)
+	addr := net.JoinHostPort(pm.HostIP, fmt.Sprint(pm.HostPort))
 	var err error
 	if f.proto() == "udp" {
 		if f.pc, err = net.ListenPacket("udp", addr); err != nil {

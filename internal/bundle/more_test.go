@@ -58,6 +58,22 @@ func TestSeccompProfiles(t *testing.T) {
 			t.Errorf("%q: no default profile", p)
 		}
 	}
+
+	// The mount family needs CAP_SYS_ADMIN (never in the default set), so the
+	// default profile denies it as defence in depth.
+	denied := map[string]bool{}
+	for _, r := range defaultSeccompProfile().Syscalls {
+		if r.Action == "SCMP_ACT_ERRNO" {
+			for _, n := range r.Names {
+				denied[n] = true
+			}
+		}
+	}
+	for _, n := range []string{"mount", "umount2", "pivot_root", "move_mount", "open_tree", "fsopen", "fsconfig", "fsmount", "mount_setattr"} {
+		if !denied[n] {
+			t.Errorf("default seccomp profile does not deny %q", n)
+		}
+	}
 }
 
 func TestGenerateErrorsAndUserns(t *testing.T) {
