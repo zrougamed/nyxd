@@ -244,3 +244,19 @@ func TestBuildSpecDefaultRlimits(t *testing.T) {
 		t.Errorf("caller rlimits: %+v", got)
 	}
 }
+
+// Containers get a private cgroup namespace (as runc, cri-o and Docker do on
+// cgroup v2) so they see their own cgroup root, not the host hierarchy.
+func TestBuildSpecHasCgroupNamespace(t *testing.T) {
+	img := &oci.ImageConfig{Config: oci.ContainerConfig{Cmd: []string{"true"}}}
+	spec := buildSpec(Options{ImageConfig: img}, nil)
+	found := false
+	for _, ns := range spec.Linux.Namespaces {
+		if ns.Type == "cgroup" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("expected a cgroup namespace in the spec")
+	}
+}
