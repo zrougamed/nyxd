@@ -239,6 +239,10 @@ func buildSpec(opts Options, sec *Seccomp) Spec {
 		{Type: "mount"},
 		{Type: "ipc"},
 		{Type: "uts"},
+		// A private cgroup namespace (as runc, cri-o and Docker use by
+		// default on cgroup v2) so the container sees its own cgroup root at
+		// /sys/fs/cgroup rather than the host's whole hierarchy.
+		{Type: "cgroup"},
 	}
 	if len(opts.UIDMappings) > 0 {
 		namespaces = append([]Namespace{{Type: "user"}}, namespaces...)
