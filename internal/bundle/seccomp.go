@@ -55,6 +55,12 @@ func defaultSeccompProfile() *Seccomp {
 				"io_uring_setup", "keyctl", "kexec_file_load", "kexec_load",
 				"open_by_handle_at", "perf_event_open", "personality", "ptrace",
 				"request_key", "userfaultfd",
+				// Mount family: each needs CAP_SYS_ADMIN, which the default
+				// capability set does not grant, so a compliant workload never
+				// reaches these. Blocking them in seccomp as well removes a
+				// class of kernel attack surface a privilege bug could use.
+				"mount", "umount2", "pivot_root", "move_mount", "open_tree",
+				"fsopen", "fsconfig", "fsmount", "mount_setattr",
 			},
 		}},
 	}
