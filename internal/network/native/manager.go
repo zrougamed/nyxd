@@ -67,7 +67,7 @@ func (m *Manager) EnsureNetwork() error {
 	if err := ensureBridge(m.log); err != nil {
 		return fmt.Errorf("ensure bridge: %w", err)
 	}
-	tryEnableRouteLocalnet(m.log)
+	tryEnableRouteLocalnet(BridgeName, m.log)
 	tryEnableIPv4Forwarding(m.log)
 	ensureNftTable()
 	m.log.Info("nyx network ready", "bridge", BridgeName, "gateway", gateway)

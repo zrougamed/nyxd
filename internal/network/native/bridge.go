@@ -121,16 +121,17 @@ func forgetBridge(containerID string) (bridgeConf, bool) {
 }
 
 // tryEnableRouteLocalnet allows IPv4 DNAT from 127.0.0.1 to a bridge-routed
-// container IP (nft output/prerouting) to be forwarded; without it, published
-// ports often work from other hosts but not from curl http://localhost:PORT.
-func tryEnableRouteLocalnet(log *slog.Logger) {
-	for _, p := range []string{
-		"/proc/sys/net/ipv4/conf/all/route_localnet",
-		"/proc/sys/net/ipv4/conf/default/route_localnet",
-	} {
-		if err := os.WriteFile(p, []byte("1\n"), 0o644); err != nil {
-			log.Warn("route_localnet", "path", p, "err", err)
-		}
+// container IP (nft output) to be forwarded; without it, published ports often
+// work from other hosts but not from curl http://localhost:PORT. It is set on
+// the nyxd bridge only, not on "all", so loopback stays non-routable on every
+// other interface.
+func tryEnableRouteLocalnet(bridge string, log *slog.Logger) {
+	if bridge == "" {
+		bridge = BridgeName
+	}
+	p := "/proc/sys/net/ipv4/conf/" + bridge + "/route_localnet"
+	if err := os.WriteFile(p, []byte("1\n"), 0o644); err != nil {
+		log.Warn("route_localnet", "path", p, "err", err)
 	}
 }
 
@@ -223,12 +224,20 @@ func Setup(ctx context.Context, containerID, netNSPath string, ports []network.P
 		log.Warn("set lo up", "container", containerID, "err", err)
 	}
 
+	// 4b. Source-address enforcement for this bridge port.
+	if err := addAntiSpoof(containerID, ip, log); err != nil {
+		deleteLink(hostVeth) //nolint:errcheck
+		rollbackIPAM()
+		return "", fmt.Errorf("anti-spoof: %w", err)
+	}
+
 	// 5. Port mappings
 	if len(ports) > 0 {
 		if err := addPortMappings(containerID, ip, ports, log); err != nil {
 			// Roll back host networking so we do not leave a running container without published ports
 			// while the user believes -p succeeded.
-			deleteLink(hostVeth) //nolint:errcheck
+			removeAntiSpoof(containerID, log) //nolint:errcheck
+			deleteLink(hostVeth)              //nolint:errcheck
 			rollbackIPAM()
 			return "", fmt.Errorf("port mappings: %w", err)
 		}
@@ -238,6 +247,7 @@ func Setup(ctx context.Context, containerID, netNSPath string, ports []network.P
 	if internal {
 		if err := addInternalEgressBlock(containerID, ip, conf.Subnet, log); err != nil {
 			removePortMappings(containerID, log) //nolint:errcheck
+			removeAntiSpoof(containerID, log)    //nolint:errcheck
 			deleteLink(hostVeth)                 //nolint:errcheck
 			rollbackIPAM()
 			return "", fmt.Errorf("internal network egress: %w", err)
@@ -258,6 +268,10 @@ func Teardown(ctx context.Context, containerID string, log *slog.Logger) error {
 
 	if err := removeInternalEgressBlock(containerID, log); err != nil {
 		errs = append(errs, fmt.Errorf("remove internal filter: %w", err))
+	}
+
+	if err := removeAntiSpoof(containerID, log); err != nil {
+		errs = append(errs, fmt.Errorf("remove anti-spoof: %w", err))
 	}
 
 	if err := removePortMappings(containerID, log); err != nil {
@@ -304,9 +318,11 @@ func ensureBridgeConf(conf bridgeConf, log *slog.Logger) error {
 	if ok && err == nil {
 		bridgeReadyMu.Unlock()
 		tryEnableIPv4Forwarding(log)
+		tryEnableRouteLocalnet(conf.Bridge, log)
 		if err := ensureContainerEgressNAT(conf, log); err != nil {
 			log.Warn("container egress nat", "err", err)
 		}
+		ensureBridgeDropRules(conf, log)
 		ensureBridgeIsolation(conf, log)
 		// Re-assert every call: UFW reload can wipe our ACCEPT rules.
 		ensureBridgeFirewall(conf.Bridge, log)
@@ -322,12 +338,75 @@ func ensureBridgeConf(conf bridgeConf, log *slog.Logger) error {
 		return err
 	}
 	tryEnableIPv4Forwarding(log)
+	tryEnableRouteLocalnet(conf.Bridge, log)
 	if err := ensureContainerEgressNAT(conf, log); err != nil {
 		log.Warn("container egress nat", "err", err)
 	}
+	ensureBridgeDropRules(conf, log)
 	ensureBridgeIsolation(conf, log)
 	ensureBridgeFirewall(conf.Bridge, log)
 	return nil
+}
+
+// ensureBridgeDropRules installs the two always-on filters for a bridge:
+//   - containers cannot reach the host's loopback services (packets from the
+//     bridge to 127.0.0.0/8 are dropped before routing);
+//   - off-bridge hosts reach a container only through a published port or a
+//     reply to traffic the container started, never an arbitrary container
+//     port that happens to be routable.
+//
+// Both are idempotent and re-asserted on every ensureBridgeConf call.
+func ensureBridgeDropRules(conf bridgeConf, log *slog.Logger) {
+	if err := ensureNftFilterTable(); err != nil {
+		log.Warn("bridge drop rules: filter table", "err", err)
+		return
+	}
+	_, subnet, err := net.ParseCIDR(conf.Subnet)
+	if err != nil {
+		log.Warn("bridge drop rules: subnet", "subnet", conf.Subnet, "err", err)
+		return
+	}
+
+	portMapNftMu.Lock()
+	defer portMapNftMu.Unlock()
+
+	addOnce := func(chain, comment, rule string) {
+		lines, err := nftListChainLines("nyxd-filter", chain)
+		if err != nil {
+			log.Warn("bridge drop rules: list", "chain", chain, "err", err)
+			return
+		}
+		for _, ln := range lines {
+			if strings.Contains(ln, comment) {
+				return
+			}
+		}
+		if err := runNftUnlocked(rule); err != nil {
+			log.Warn("bridge drop rule", "chain", chain, "err", err)
+		}
+	}
+
+	noLoop := "nyxd-noloopback-" + conf.Bridge
+	addOnce("prerouting", noLoop, fmt.Sprintf(
+		`nft add rule ip nyxd-filter prerouting iifname %q ip daddr 127.0.0.0/8 drop comment %q`,
+		conf.Bridge, noLoop,
+	))
+
+	// Published traffic is DNAT (accepted first); a reply to traffic the
+	// container started is ESTABLISHED (never "new"). Anything else arriving
+	// from off-bridge and addressed into the subnet is a new unsolicited
+	// connection to an unpublished port, and is dropped. The accept must
+	// precede the drop in the chain.
+	ingressOK := "nyxd-ingress-dnat-" + conf.Bridge
+	addOnce("forward", ingressOK, fmt.Sprintf(
+		`nft add rule ip nyxd-filter forward iifname != %q oifname %q ct status dnat accept comment %q`,
+		conf.Bridge, conf.Bridge, ingressOK,
+	))
+	ingress := "nyxd-ingress-" + conf.Bridge
+	addOnce("forward", ingress, fmt.Sprintf(
+		`nft add rule ip nyxd-filter forward iifname != %q oifname %q ip daddr %s ct state new drop comment %q`,
+		conf.Bridge, conf.Bridge, subnet.String(), ingress,
+	))
 }
 
 // ensureBridgeIsolation drops forwarded traffic between distinct nyxd bridges so
@@ -791,23 +870,39 @@ func addPortMappings(containerID, containerIP string, ports []network.PortMappin
 			proto = "tcp"
 		}
 
-		rules := []struct {
+		// daddr restricts the DNAT to the published host address. Without a
+		// host IP the match is "fib daddr type local": only the host's own
+		// addresses (including loopback), never traffic merely forwarded
+		// through the host toward port p.HostPort elsewhere.
+		daddr := "fib daddr type local"
+		if p.HostIP != "" {
+			daddr = "ip daddr " + p.HostIP
+		}
+
+		type nftRule struct {
 			chain string
 			rule  string
-		}{
-			{"prerouting", fmt.Sprintf(
-				"nft add rule ip nyxd-nat prerouting %s dport %d dnat to %s:%d comment %s",
-				proto, p.HostPort, containerIP, p.ContainerPort, strconv.Quote(fmt.Sprintf("%s-p%d-0", tag, p.HostPort)),
+		}
+		var rules []nftRule
+		// prerouting handles packets arriving from other hosts. A loopback
+		// bind is reachable only from the host itself (the output chain), so
+		// it gets no prerouting rule.
+		if !isLoopbackHostIP(p.HostIP) {
+			rules = append(rules, nftRule{"prerouting", fmt.Sprintf(
+				"nft add rule ip nyxd-nat prerouting %s %s dport %d dnat to %s:%d comment %s",
+				daddr, proto, p.HostPort, containerIP, p.ContainerPort, strconv.Quote(fmt.Sprintf("%s-p%d-0", tag, p.HostPort)),
+			)})
+		}
+		rules = append(rules,
+			nftRule{"output", fmt.Sprintf(
+				"nft add rule ip nyxd-nat output %s %s dport %d dnat to %s:%d comment %s",
+				daddr, proto, p.HostPort, containerIP, p.ContainerPort, strconv.Quote(fmt.Sprintf("%s-p%d-1", tag, p.HostPort)),
 			)},
-			{"output", fmt.Sprintf(
-				"nft add rule ip nyxd-nat output %s dport %d dnat to %s:%d comment %s",
-				proto, p.HostPort, containerIP, p.ContainerPort, strconv.Quote(fmt.Sprintf("%s-p%d-1", tag, p.HostPort)),
-			)},
-			{"postrouting", fmt.Sprintf(
+			nftRule{"postrouting", fmt.Sprintf(
 				"nft add rule ip nyxd-nat postrouting ip daddr %s %s dport %d masquerade comment %s",
 				containerIP, proto, p.ContainerPort, strconv.Quote(fmt.Sprintf("%s-p%d-2", tag, p.HostPort)),
 			)},
-		}
+		)
 
 		for _, r := range rules {
 			if err := runNft(r.rule); err != nil {
@@ -972,6 +1067,9 @@ func ensureNftFilterTable() error {
 	nftFilterOnce.Do(func() {
 		nftFilterInitErr = nftLoad("nft filter init", `
 table ip nyxd-filter {
+  chain prerouting {
+    type filter hook prerouting priority -300; policy accept;
+  }
   chain forward {
     type filter hook forward priority 0; policy accept;
   }
@@ -979,6 +1077,64 @@ table ip nyxd-filter {
 `)
 	})
 	return nftFilterInitErr
+}
+
+var nftAntiSpoofOnce sync.Once
+var nftAntiSpoofInitErr error
+
+func ensureNftAntiSpoofTable() error {
+	nftAntiSpoofOnce.Do(func() {
+		nftAntiSpoofInitErr = nftLoad("nft antispoof init", `
+table bridge nyxd-antispoof {
+  chain prerouting {
+    type filter hook prerouting priority -300; policy accept;
+  }
+}
+`)
+	})
+	return nftAntiSpoofInitErr
+}
+
+// addAntiSpoof binds a container's bridge port to its allocated address: an
+// IPv4 frame entering the bridge from that veth with any other source address
+// is dropped. A workload cannot then forge another container's or the host's
+// address, even with CAP_NET_RAW. ARP and IPv6 frames are left untouched.
+func addAntiSpoof(containerID, containerIP string, log *slog.Logger) error {
+	if err := ensureNftAntiSpoofTable(); err != nil {
+		return err
+	}
+	hostVeth, _ := vethNames(containerID)
+
+	portMapNftMu.Lock()
+	defer portMapNftMu.Unlock()
+
+	comment := fmt.Sprintf("%s-as0", antiSpoofCommentPrefix(containerID))
+	rule := fmt.Sprintf(
+		`nft add rule bridge nyxd-antispoof prerouting iifname %q ip saddr != %s drop comment %q`,
+		hostVeth, containerIP, comment,
+	)
+	if err := runNftUnlocked(rule); err != nil {
+		return err
+	}
+	log.Debug("anti-spoof rule installed", "container", containerID, "veth", hostVeth, "ip", containerIP)
+	return nil
+}
+
+func removeAntiSpoof(containerID string, log *slog.Logger) error {
+	portMapNftMu.Lock()
+	defer portMapNftMu.Unlock()
+
+	prefix := antiSpoofCommentPrefix(containerID)
+	err := nftDeleteRulesWithCommentPrefixFamily("bridge", "nyxd-antispoof", "prerouting", prefix)
+	if err != nil {
+		s := strings.ToLower(err.Error())
+		if strings.Contains(s, "could not find") || strings.Contains(s, "no such file") ||
+			strings.Contains(s, "does not exist") {
+			return nil
+		}
+		return err
+	}
+	return nil
 }
 
 func addInternalEgressBlock(containerID, containerIP, cidr string, log *slog.Logger) error {
@@ -1349,6 +1505,16 @@ func setns(fd uintptr, nstype int) error {
 }
 
 // ─── IP utilities ─────────────────────────────────────────────────────────────
+
+// isLoopbackHostIP reports whether a published port's host IP is a loopback
+// address, i.e. the port should be reachable only from the host itself.
+func isLoopbackHostIP(hostIP string) bool {
+	if hostIP == "" {
+		return false
+	}
+	ip := net.ParseIP(hostIP)
+	return ip != nil && ip.IsLoopback()
+}
 
 func ipToU32(ip net.IP) uint32 {
 	ip = ip.To4()

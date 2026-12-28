@@ -37,8 +37,13 @@ workload and the host.
 
 ## Network security
 
-- Default: bridge / native networking with published ports only as configured.
-- Internal compose networks (`internal: true`) restrict egress on the native driver.
+- Default: bridge / native networking with published ports only as configured. A publish spec can
+  pin the host address (`127.0.0.1:8080:80` binds the port to loopback only); off-bridge hosts reach
+  a container through its published ports and established replies, not through arbitrary container ports.
+- On the native driver, containers cannot reach the host's loopback services, and each container's
+  source address is pinned to its allocated IP so one container cannot forge another's (or the host's).
+- Internal compose networks (`internal: true`) restrict egress on the native driver; the restriction
+  holds even against a container that tries to spoof its source address.
 - Rootless defaults to host networking, so containers share the host's loopback: see [rootless.md](rootless.md#networking).
 
 ## Image supply chain

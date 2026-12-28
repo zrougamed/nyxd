@@ -98,8 +98,9 @@ The nftables table created:
 table ip nyxd-nat {
   chain prerouting {
     type nat hook prerouting priority dstnat; policy accept;
-    # per-container DNAT rules added here:
-    # tcp dport 8080 dnat to 10.87.0.3:80
+    # per-container DNAT rules added here, matched to the published host
+    # address so transit traffic to the same port is not redirected:
+    # fib daddr type local tcp dport 8080 dnat to 10.87.0.3:80
   }
   chain output {
     type nat hook output priority -100; policy accept;
@@ -112,9 +113,22 @@ table ip nyxd-nat {
 }
 ```
 
-On daemon start, **native** mode best-effort enables **`net.ipv4.conf.all.route_localnet=1`**
-(and `default`) so IPv4 **localhost → published port → container** DNAT is routed.
-Without that sysctl, `curl http://127.0.0.1:<hostPort>` often fails while the same port from another machine works.
+A publish spec may pin the host address: `127.0.0.1:8080:80` keeps the port
+reachable only from the host (the DNAT rule matches `ip daddr 127.0.0.1` and
+has no prerouting entry), while `8080:80` publishes on every host address
+(`fib daddr type local`). Without a host IP the DNAT still matches only the
+host's own addresses, so traffic merely routed through the host toward
+port 8080 elsewhere is left alone.
+
+On daemon start, **native** mode best-effort enables
+**`net.ipv4.conf.<bridge>.route_localnet=1`** on the nyxd bridge so IPv4
+**localhost → published port → container** DNAT is routed. Without that sysctl,
+`curl http://127.0.0.1:<hostPort>` often fails while the same port from another
+machine works. It is set on the bridge only, so loopback stays non-routable on
+other interfaces, and containers cannot reach the host's loopback services:
+packets from the bridge to `127.0.0.0/8` are dropped, and an off-bridge host
+reaches a container only through a published port or a reply to a connection
+the container opened.
 
 **IPv6:** published ports are IPv4 only; use `curl -4` or `http://127.0.0.1:...` if your resolver prefers `::1` for `localhost`.
 
